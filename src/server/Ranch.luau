@@ -7,6 +7,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local AdService = game:GetService("AdService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -84,9 +85,10 @@ local function incomeRate(player: Player, data): number
 end
 
 -- Adds a cloud, straight into a pen if there's room, else into storage.
-local function addCloud(player: Player, data, typeName: string, level: number?, mutation: string?)
+-- force = true skips the storage limit (used for paid items, so a purchase is never lost).
+local function addCloud(player: Player, data, typeName: string, level: number?, mutation: string?, force: boolean?)
 	local pen = findFreePen(player, data)
-	if not pen and storageCount(data) >= Config.StorageLimit then
+	if not pen and not force and storageCount(data) >= Config.StorageLimit then
 		return nil, "Your pens and storage are full! Merge or sell some clouds first."
 	end
 	local id = "c" .. data.nextCloudId
@@ -171,6 +173,8 @@ local function refresh(player: Player)
 		storageLimit = Config.StorageLimit,
 		tutorialStep = data.tutorialStep,
 		stormCharms = data.stormCharms,
+		adViewsToday = if data.adViews.day == Util.dayNumber(os.time()) then data.adViews.count else 0,
+		adLimit = Config.Ads.DailyLimit,
 		passes = passes,
 		shop = shopSnapshot(data),
 		plotIndex = plotIndex,
@@ -418,6 +422,31 @@ function Actions.Sync(player, data)
 	return true, nil
 end
 
+-- Shows a rewarded video ad. If the player watches it, Roblox sends a receipt
+-- for the AdStormCharm product, which grantProduct turns into a free charm.
+function Actions.WatchAd(player, data)
+	if not Config.Ads.Enabled or Config.DevProducts.AdStormCharm.id == 0 then
+		return false, "Ads aren't set up yet. (Add the AdStormCharm product ID in Config.)"
+	end
+	local today = Util.dayNumber(os.time())
+	if data.adViews.day == today and data.adViews.count >= Config.Ads.DailyLimit then
+		return false, "You've used all your free charms today. Come back tomorrow!"
+	end
+	local ok, err = pcall(function()
+		local available = AdService:GetAdAvailabilityNowAsync(Enum.AdFormat.RewardedVideo)
+		if not available.IsAvailable then
+			error("no ad available")
+		end
+		local reward = AdService:CreateAdRewardFromDevProductId(Config.DevProducts.AdStormCharm.id)
+		AdService:ShowRewardedVideoAdAsync(player, reward)
+	end)
+	if not ok then
+		warn("[Ranch] Rewarded ad failed: " .. tostring(err))
+		return false, "No ad available right now. Try again later!"
+	end
+	return true, nil
+end
+
 function Actions.GoHome(player, data)
 	local plotIndex = plotOf[player]
 	local character = player.Character
@@ -427,7 +456,7 @@ function Actions.GoHome(player, data)
 	return true, nil
 end
 
-local NO_ARGS = { GoHome = true, Collect = true, TutorialNext = true, Sync = true }
+local NO_ARGS = { GoHome = true, Collect = true, TutorialNext = true, Sync = true, WatchAd = true }
 
 local function onAction(player: Player, name, arg1, arg2)
 	if type(name) ~= "string" or not Actions[name] then
@@ -471,6 +500,9 @@ function Ranch.onStormEnd(weatherName: string)
 
 	for player, data in DataService.all() do
 		local chance = weather.chance
+		if Util.weeklyEventActive(os.time()) then
+			chance *= Config.WeeklyEvent.ChanceMultiplier
+		end
 		local hasPenned = false
 		for _, cloud in data.clouds do
 			if cloud.pen then
@@ -510,13 +542,42 @@ end
 -- Products ------------------------------------------------------------------
 
 local function grantProduct(player: Player, data, productName: string): boolean
-	if productName == "StormCharm" then
+	local product = Config.DevProducts[productName]
+	if not product then
+		return false
+	end
+
+	if product.kind == "charm" then
 		data.stormCharms += 1
 		toast(player, "Storm Charm ready! It boosts your odds in the next storm.", "good")
-		task.defer(refresh, player)
-		return true
+	elseif product.kind == "adCharm" then
+		local today = Util.dayNumber(os.time())
+		if data.adViews.day ~= today then
+			data.adViews.day = today
+			data.adViews.count = 0
+		end
+		data.adViews.count += 1
+		data.stormCharms += 1
+		toast(player, "Thanks for watching! You got a free Storm Charm.", "good")
+	elseif product.kind == "coins" then
+		local amount = Util.coinPackAmount(product, incomeRate(player, data))
+		data.coins += amount
+		toast(player, ("+%s coins from %s!"):format(Util.formatNumber(amount), product.displayName), "good")
+	elseif product.kind == "eggs" then
+		local egg = Config.Eggs[product.egg]
+		local names = {}
+		for _ = 1, product.count do
+			local typeName = Util.rollCloudType(rng, egg.odds)
+			addCloud(player, data, typeName, 1, nil, true)
+			data.stats.hatched += 1
+			table.insert(names, Config.CloudTypes[typeName].rarity .. " " .. typeName)
+		end
+		toast(player, ("%s hatched: %s!"):format(product.displayName, table.concat(names, ", ")), "good")
+	else
+		return false
 	end
-	return false
+	task.defer(refresh, player)
+	return true
 end
 
 -- Joining and leaving ---------------------------------------------------------

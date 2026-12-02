@@ -58,6 +58,7 @@ Config.Mutations = {
 	Snowy = { multiplier = 2, color = Color3.fromRGB(170, 225, 255), material = Enum.Material.Glass },
 	Charged = { multiplier = 3, color = Color3.fromRGB(255, 235, 80), material = Enum.Material.Neon },
 	Rainbow = { multiplier = 5, color = Color3.fromRGB(255, 140, 220), material = Enum.Material.Neon },
+	Aurora = { multiplier = 8, color = Color3.fromRGB(90, 255, 200), material = Enum.Material.Neon },
 }
 
 Config.Weather = {
@@ -70,6 +71,8 @@ Config.Weather = {
 		Snowstorm = { displayName = "Snowstorm", mutation = "Snowy", chance = 0.12, weight = 40 },
 		Thunderstorm = { displayName = "Thunderstorm", mutation = "Charged", chance = 0.10, weight = 40 },
 		RainbowStorm = { displayName = "Rainbow Storm", mutation = "Rainbow", chance = 0.06, weight = 20 },
+		-- Only happens during the weekly event (weight 0 the rest of the week).
+		AuroraStorm = { displayName = "Aurora Storm", mutation = "Aurora", chance = 0.05, weight = 0 },
 	},
 }
 
@@ -136,12 +139,89 @@ Config.GamePasses = {
 }
 Config.PassOrder = { "ExtraPen", "DoubleDrizzle", "AutoCollect" }
 
+-- kind = "charm"  : one Storm Charm
+--        "coins"  : coins worth `seconds` of the player's current income, at least `minCoins`
+--        "eggs"   : hatches `count` eggs of type `egg` (ignores shop stock)
+--        "adCharm": the free Storm Charm a player gets for watching a rewarded video ad
 Config.DevProducts = {
 	StormCharm = {
 		id = 0,
+		kind = "charm",
 		displayName = "Storm Charm",
 		description = "Doubles mutation odds for your clouds in the next storm.",
+		suggestedPrice = 25,
 	},
+	CoinsSmall = {
+		id = 0,
+		kind = "coins",
+		seconds = 15 * 60,
+		minCoins = 750,
+		displayName = "Pouch of Drizzle",
+		description = "15 minutes of your income, instantly.",
+		suggestedPrice = 29,
+	},
+	CoinsMedium = {
+		id = 0,
+		kind = "coins",
+		seconds = 60 * 60,
+		minCoins = 4000,
+		displayName = "Bucket of Drizzle",
+		description = "1 hour of your income, instantly.",
+		suggestedPrice = 99,
+	},
+	CoinsLarge = {
+		id = 0,
+		kind = "coins",
+		seconds = 8 * 60 * 60,
+		minCoins = 40000,
+		displayName = "Cloudburst",
+		description = "8 hours of your income, instantly.",
+		suggestedPrice = 499,
+	},
+	StormEggBundle = {
+		id = 0,
+		kind = "eggs",
+		egg = "Storm",
+		count = 3,
+		displayName = "Storm Egg Bundle",
+		description = "Hatch 3 Storm Eggs right now, no stock needed.",
+		suggestedPrice = 149,
+	},
+	GoldenEgg = {
+		id = 0,
+		kind = "eggs",
+		egg = "Golden",
+		count = 1,
+		displayName = "Golden Egg",
+		description = "Hatch a Golden Egg: 30% Legendary.",
+		suggestedPrice = 199,
+	},
+	AdStormCharm = {
+		id = 0,
+		kind = "adCharm",
+		displayName = "Free Storm Charm",
+		description = "Reward for watching a short ad. Make this product, but players never pay for it.",
+		suggestedPrice = 5,
+	},
+}
+Config.ProductOrder = { "CoinsSmall", "CoinsMedium", "CoinsLarge", "StormEggBundle", "GoldenEgg", "StormCharm" }
+
+-- Rewarded video ads ----------------------------------------------------------
+-- Players choose to watch an ad and get a free Storm Charm. Roblox pays you
+-- per view. Ads only show in the live game to eligible players, never in Studio.
+Config.Ads = {
+	Enabled = true,
+	DailyLimit = 3,
+}
+
+-- Weekly event ----------------------------------------------------------------
+-- Every weekend (UTC), storms are stronger and the rare Aurora Storm can roll.
+Config.WeeklyEvent = {
+	Name = "Aurora Weekend",
+	Days = { 7, 1 }, -- os.date wday: 1 = Sunday, 7 = Saturday
+	ChanceMultiplier = 1.5, -- mutation odds during the event
+	ExtraWeights = { AuroraStorm = 25 },
+	ForceOn = false, -- set true to test the event any day
 }
 
 -- Testing -------------------------------------------------------------------

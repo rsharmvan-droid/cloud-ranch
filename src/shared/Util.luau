@@ -124,6 +124,25 @@ function Util.oddsText(odds): string
 	return table.concat(parts, " · ")
 end
 
+-- Coins a coin pack gives, based on the player's current income per second.
+function Util.coinPackAmount(product, rate: number): number
+	return math.max(product.minCoins or 0, math.floor(rate * (product.seconds or 0)))
+end
+
+-- Is the weekly event on right now? (Checked in UTC so every server agrees.)
+function Util.weeklyEventActive(now: number): boolean
+	if Config.WeeklyEvent.ForceOn then
+		return true
+	end
+	local wday = os.date("!*t", math.floor(now)).wday
+	return table.find(Config.WeeklyEvent.Days, wday) ~= nil
+end
+
+-- Day number used to reset daily limits.
+function Util.dayNumber(now: number): number
+	return math.floor(now / 86400)
+end
+
 -- Sky Shop -------------------------------------------------------------------
 function Util.restockId(now: number): number
 	return math.floor(now / Config.ShopRestockSeconds)

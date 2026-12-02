@@ -90,6 +90,19 @@ function Effects.setWeather(name: string)
 		emitter.SpreadAngle = Vector2.new(40, 40)
 		emitter.Enabled = true
 		tweenColor({ TintColor = Color3.fromRGB(255, 235, 255), Brightness = 0.05, Saturation = 0.4 })
+	elseif name == "AuroraStorm" then
+		emitter.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(90, 255, 200)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 160, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(210, 120, 255)),
+		})
+		emitter.Size = NumberSequence.new(0.6)
+		emitter.Speed = NumberRange.new(3, 6)
+		emitter.Lifetime = NumberRange.new(5, 7)
+		emitter.Rate = 150
+		emitter.SpreadAngle = Vector2.new(60, 60)
+		emitter.Enabled = true
+		tweenColor({ TintColor = Color3.fromRGB(200, 255, 235), Brightness = 0.05, Saturation = 0.3 })
 	else
 		emitter.Enabled = false
 		tweenColor({ TintColor = Color3.fromRGB(255, 255, 255), Brightness = 0, Saturation = 0 })

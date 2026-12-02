@@ -43,6 +43,7 @@ local function template()
 		stormCharms = 0,
 		shop = { id = 0, bought = {} },
 		receipts = {},
+		adViews = { day = 0, count = 0 },
 		stats = { caught = 0, hatched = 0, mutations = 0, merges = 0 },
 	}
 end

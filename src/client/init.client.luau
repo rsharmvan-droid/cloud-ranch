@@ -483,12 +483,28 @@ local function renderStore()
 			end, not owned },
 		})
 	end
-	local charm = Config.DevProducts.StormCharm
-	addRow(C.Pink, charm.displayName .. " (you have " .. state.stormCharms .. ")", charm.description, {
-		{ "Buy", C.Green, function()
-			promptProduct("StormCharm")
-		end },
+	-- Free Storm Charm for watching an ad.
+	local adsLeft = math.max(0, (state.adLimit or 0) - (state.adViewsToday or 0))
+	addRow(C.Blue, "Free Storm Charm", ("Watch a short ad · %d left today · you have %d"):format(adsLeft, state.stormCharms), {
+		{ "Watch", C.Blue, function()
+			act("WatchAd")
+		end, adsLeft > 0 },
 	})
+	for _, productName in Config.ProductOrder do
+		local product = Config.DevProducts[productName]
+		local detail = product.description
+		if product.kind == "coins" then
+			detail = ("Get %s coins right now · %s"):format(
+				Util.formatNumber(Util.coinPackAmount(product, state.rate or 0)), product.description)
+		elseif product.kind == "charm" then
+			detail = product.description .. " You have " .. state.stormCharms .. "."
+		end
+		addRow(if product.kind == "eggs" then C.Gold else C.Pink, product.displayName, detail, {
+			{ "Buy", C.Green, function()
+				promptProduct(productName)
+			end },
+		})
+	end
 end
 
 local function renderGift()
@@ -669,8 +685,13 @@ RunService.Heartbeat:Connect(function(dt)
 		weatherLabel.BackgroundColor3 = C.Pink
 	else
 		local nextAt = GameState:GetAttribute("NextWeatherAt")
-		weatherLabel.Text = if nextAt then "Next storm in " .. Util.formatTime(nextAt - now) else "Clear skies"
-		weatherLabel.BackgroundColor3 = C.Dark
+		local event = GameState:GetAttribute("Event") or ""
+		local text = if nextAt then "Next storm in " .. Util.formatTime(nextAt - now) else "Clear skies"
+		if event ~= "" then
+			text = event .. "! Stronger storms · " .. text
+		end
+		weatherLabel.Text = text
+		weatherLabel.BackgroundColor3 = if event ~= "" then Color3.fromRGB(40, 150, 130) else C.Dark
 	end
 	if currentPanel == "Shop" and state then
 		panelSubtitle.Text = "Restocks in " .. Util.formatTime(state.shop.endsAt - now)
