@@ -17,10 +17,14 @@ This is the first playable version. Everything is built from code, so it runs in
 - Sky Shop with eggs that restock every 5 minutes, with odds shown for every egg
 - Gifting a cloud to another player in the same server
 - A 30-second tutorial with a glowing beam that points the way
-- 3 game passes (Extra Pen, 2x Drizzle, Auto Collect) and 1 developer product (Storm Charm). Each shows "coming soon" until you add its ID
+- 3 game passes (Extra Pen, 2x Drizzle, Auto Collect)
+- Developer products: 3 coin packs that scale with your income, a Storm Egg Bundle, a Golden Egg and the Storm Charm
+- A rewarded video ad: watch an ad for a free Storm Charm, up to 3 a day
+- Aurora Weekend every Saturday and Sunday (UTC): stronger storms and the rare Aurora mutation (8x income)
+- Every paid item shows "coming soon" until you add its ID
 - Saving with DataStores
 
-Not in this version yet: rewarded video ads for a free weather reroll, trading, leaderboards across servers, sounds and music. Those are good next steps once the basics feel fun.
+Not in this version yet: trading, leaderboards across servers, sounds and music. Those are good next steps once the basics feel fun.
 
 ---
 
@@ -91,8 +95,28 @@ Now any change to the files in `src/` shows up in Studio right away.
 ## Part 3: Make money settings real
 
 1. Open the [Creator Dashboard](https://create.roblox.com/dashboard/creations), pick Cloud Ranch, and go to **Monetization**.
-2. Under **Passes**, create three passes: Extra Pen, 2x Drizzle and Auto Collect. Under **Developer Products**, create Storm Charm. Starting prices to try: 99, 199, 149 and 25 Robux.
-3. Copy each ID into `src/shared/Config.luau` (`Config.GamePasses` and `Config.DevProducts`), replacing the `0`.
+2. Under **Passes**, create these and copy each ID into `Config.GamePasses` in `src/shared/Config.luau`:
+
+   | Pass | Suggested price |
+   | --- | --- |
+   | Extra Pen | 99 Robux |
+   | 2x Drizzle | 199 Robux |
+   | Auto Collect | 149 Robux |
+
+3. Under **Developer Products**, create these and copy each ID into `Config.DevProducts`:
+
+   | Product | Suggested price |
+   | --- | --- |
+   | Pouch of Drizzle (CoinsSmall) | 29 Robux |
+   | Bucket of Drizzle (CoinsMedium) | 99 Robux |
+   | Cloudburst (CoinsLarge) | 499 Robux |
+   | Storm Egg Bundle | 149 Robux |
+   | Golden Egg | 199 Robux |
+   | Storm Charm | 25 Robux |
+   | Free Storm Charm (AdStormCharm) | any price; players get it free by watching an ad |
+
+4. **Rewarded ads:** in the Creator Dashboard, turn on rewarded video ads for the experience under Monetization. Ads only appear in the live game for eligible players, never in Studio.
+5. Turn on **regional pricing** for passes and products if offered. It helps sales in lower-income countries.
 
 Purchases you make in Studio are test purchases and never cost real Robux. To try passes without buying them, set `Config.StudioGiveAllPasses = true`.
 

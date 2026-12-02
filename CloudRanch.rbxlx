@@ -58,6 +58,7 @@ Config.Mutations = {
 	Snowy = { multiplier = 2, color = Color3.fromRGB(170, 225, 255), material = Enum.Material.Glass },
 	Charged = { multiplier = 3, color = Color3.fromRGB(255, 235, 80), material = Enum.Material.Neon },
 	Rainbow = { multiplier = 5, color = Color3.fromRGB(255, 140, 220), material = Enum.Material.Neon },
+	Aurora = { multiplier = 8, color = Color3.fromRGB(90, 255, 200), material = Enum.Material.Neon },
 }
 
 Config.Weather = {
@@ -70,6 +71,8 @@ Config.Weather = {
 		Snowstorm = { displayName = "Snowstorm", mutation = "Snowy", chance = 0.12, weight = 40 },
 		Thunderstorm = { displayName = "Thunderstorm", mutation = "Charged", chance = 0.10, weight = 40 },
 		RainbowStorm = { displayName = "Rainbow Storm", mutation = "Rainbow", chance = 0.06, weight = 20 },
+		-- Only happens during the weekly event (weight 0 the rest of the week).
+		AuroraStorm = { displayName = "Aurora Storm", mutation = "Aurora", chance = 0.05, weight = 0 },
 	},
 }
 
@@ -136,12 +139,89 @@ Config.GamePasses = {
 }
 Config.PassOrder = { "ExtraPen", "DoubleDrizzle", "AutoCollect" }
 
+-- kind = "charm"  : one Storm Charm
+--        "coins"  : coins worth `seconds` of the player's current income, at least `minCoins`
+--        "eggs"   : hatches `count` eggs of type `egg` (ignores shop stock)
+--        "adCharm": the free Storm Charm a player gets for watching a rewarded video ad
 Config.DevProducts = {
 	StormCharm = {
 		id = 0,
+		kind = "charm",
 		displayName = "Storm Charm",
 		description = "Doubles mutation odds for your clouds in the next storm.",
+		suggestedPrice = 25,
 	},
+	CoinsSmall = {
+		id = 0,
+		kind = "coins",
+		seconds = 15 * 60,
+		minCoins = 750,
+		displayName = "Pouch of Drizzle",
+		description = "15 minutes of your income, instantly.",
+		suggestedPrice = 29,
+	},
+	CoinsMedium = {
+		id = 0,
+		kind = "coins",
+		seconds = 60 * 60,
+		minCoins = 4000,
+		displayName = "Bucket of Drizzle",
+		description = "1 hour of your income, instantly.",
+		suggestedPrice = 99,
+	},
+	CoinsLarge = {
+		id = 0,
+		kind = "coins",
+		seconds = 8 * 60 * 60,
+		minCoins = 40000,
+		displayName = "Cloudburst",
+		description = "8 hours of your income, instantly.",
+		suggestedPrice = 499,
+	},
+	StormEggBundle = {
+		id = 0,
+		kind = "eggs",
+		egg = "Storm",
+		count = 3,
+		displayName = "Storm Egg Bundle",
+		description = "Hatch 3 Storm Eggs right now, no stock needed.",
+		suggestedPrice = 149,
+	},
+	GoldenEgg = {
+		id = 0,
+		kind = "eggs",
+		egg = "Golden",
+		count = 1,
+		displayName = "Golden Egg",
+		description = "Hatch a Golden Egg: 30% Legendary.",
+		suggestedPrice = 199,
+	},
+	AdStormCharm = {
+		id = 0,
+		kind = "adCharm",
+		displayName = "Free Storm Charm",
+		description = "Reward for watching a short ad. Make this product, but players never pay for it.",
+		suggestedPrice = 5,
+	},
+}
+Config.ProductOrder = { "CoinsSmall", "CoinsMedium", "CoinsLarge", "StormEggBundle", "GoldenEgg", "StormCharm" }
+
+-- Rewarded video ads ----------------------------------------------------------
+-- Players choose to watch an ad and get a free Storm Charm. Roblox pays you
+-- per view. Ads only show in the live game to eligible players, never in Studio.
+Config.Ads = {
+	Enabled = true,
+	DailyLimit = 3,
+}
+
+-- Weekly event ----------------------------------------------------------------
+-- Every weekend (UTC), storms are stronger and the rare Aurora Storm can roll.
+Config.WeeklyEvent = {
+	Name = "Aurora Weekend",
+	Days = { 7, 1 }, -- os.date wday: 1 = Sunday, 7 = Saturday
+	ChanceMultiplier = 1.5, -- mutation odds during the event
+	ExtraWeights = { AuroraStorm = 25 },
+	ForceOn = false, -- set true to test the event any day
 }
 
 -- Testing -------------------------------------------------------------------
@@ -275,6 +355,25 @@ function Util.oddsText(odds): string
 	return table.concat(parts, " · ")
 end
 
+-- Coins a coin pack gives, based on the player's current income per second.
+function Util.coinPackAmount(product, rate: number): number
+	return math.max(product.minCoins or 0, math.floor(rate * (product.seconds or 0)))
+end
+
+-- Is the weekly event on right now? (Checked in UTC so every server agrees.)
+function Util.weeklyEventActive(now: number): boolean
+	if Config.WeeklyEvent.ForceOn then
+		return true
+	end
+	local wday = os.date("!*t", math.floor(now)).wday
+	return table.find(Config.WeeklyEvent.Days, wday) ~= nil
+end
+
+-- Day number used to reset daily limits.
+function Util.dayNumber(now: number): number
+	return math.floor(now / 86400)
+end
+
 -- Sky Shop -------------------------------------------------------------------
 function Util.restockId(now: number): number
 	return math.floor(now / Config.ShopRestockSeconds)
@@ -375,6 +474,7 @@ local function template()
 		stormCharms = 0,
 		shop = { id = 0, bought = {} },
 		receipts = {},
+		adViews = { day = 0, count = 0 },
 		stats = { caught = 0, hatched = 0, mutations = 0, merges = 0 },
 	}
 end
@@ -637,6 +737,7 @@ return Monetization
 ]]
 
 local Players = game:GetService("Players")
+local AdService = game:GetService("AdService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -714,9 +815,10 @@ local function incomeRate(player: Player, data): number
 end
 
 -- Adds a cloud, straight into a pen if there's room, else into storage.
-local function addCloud(player: Player, data, typeName: string, level: number?, mutation: string?)
+-- force = true skips the storage limit (used for paid items, so a purchase is never lost).
+local function addCloud(player: Player, data, typeName: string, level: number?, mutation: string?, force: boolean?)
 	local pen = findFreePen(player, data)
-	if not pen and storageCount(data) >= Config.StorageLimit then
+	if not pen and not force and storageCount(data) >= Config.StorageLimit then
 		return nil, "Your pens and storage are full! Merge or sell some clouds first."
 	end
 	local id = "c" .. data.nextCloudId
@@ -801,6 +903,8 @@ local function refresh(player: Player)
 		storageLimit = Config.StorageLimit,
 		tutorialStep = data.tutorialStep,
 		stormCharms = data.stormCharms,
+		adViewsToday = if data.adViews.day == Util.dayNumber(os.time()) then data.adViews.count else 0,
+		adLimit = Config.Ads.DailyLimit,
 		passes = passes,
 		shop = shopSnapshot(data),
 		plotIndex = plotIndex,
@@ -1048,6 +1152,31 @@ function Actions.Sync(player, data)
 	return true, nil
 end
 
+-- Shows a rewarded video ad. If the player watches it, Roblox sends a receipt
+-- for the AdStormCharm product, which grantProduct turns into a free charm.
+function Actions.WatchAd(player, data)
+	if not Config.Ads.Enabled or Config.DevProducts.AdStormCharm.id == 0 then
+		return false, "Ads aren't set up yet. (Add the AdStormCharm product ID in Config.)"
+	end
+	local today = Util.dayNumber(os.time())
+	if data.adViews.day == today and data.adViews.count >= Config.Ads.DailyLimit then
+		return false, "You've used all your free charms today. Come back tomorrow!"
+	end
+	local ok, err = pcall(function()
+		local available = AdService:GetAdAvailabilityNowAsync(Enum.AdFormat.RewardedVideo)
+		if not available.IsAvailable then
+			error("no ad available")
+		end
+		local reward = AdService:CreateAdRewardFromDevProductId(Config.DevProducts.AdStormCharm.id)
+		AdService:ShowRewardedVideoAdAsync(player, reward)
+	end)
+	if not ok then
+		warn("[Ranch] Rewarded ad failed: " .. tostring(err))
+		return false, "No ad available right now. Try again later!"
+	end
+	return true, nil
+end
+
 function Actions.GoHome(player, data)
 	local plotIndex = plotOf[player]
 	local character = player.Character
@@ -1057,7 +1186,7 @@ function Actions.GoHome(player, data)
 	return true, nil
 end
 
-local NO_ARGS = { GoHome = true, Collect = true, TutorialNext = true, Sync = true }
+local NO_ARGS = { GoHome = true, Collect = true, TutorialNext = true, Sync = true, WatchAd = true }
 
 local function onAction(player: Player, name, arg1, arg2)
 	if type(name) ~= "string" or not Actions[name] then
@@ -1101,6 +1230,9 @@ function Ranch.onStormEnd(weatherName: string)
 
 	for player, data in DataService.all() do
 		local chance = weather.chance
+		if Util.weeklyEventActive(os.time()) then
+			chance *= Config.WeeklyEvent.ChanceMultiplier
+		end
 		local hasPenned = false
 		for _, cloud in data.clouds do
 			if cloud.pen then
@@ -1140,13 +1272,42 @@ end
 -- Products ------------------------------------------------------------------
 
 local function grantProduct(player: Player, data, productName: string): boolean
-	if productName == "StormCharm" then
+	local product = Config.DevProducts[productName]
+	if not product then
+		return false
+	end
+
+	if product.kind == "charm" then
 		data.stormCharms += 1
 		toast(player, "Storm Charm ready! It boosts your odds in the next storm.", "good")
-		task.defer(refresh, player)
-		return true
+	elseif product.kind == "adCharm" then
+		local today = Util.dayNumber(os.time())
+		if data.adViews.day ~= today then
+			data.adViews.day = today
+			data.adViews.count = 0
+		end
+		data.adViews.count += 1
+		data.stormCharms += 1
+		toast(player, "Thanks for watching! You got a free Storm Charm.", "good")
+	elseif product.kind == "coins" then
+		local amount = Util.coinPackAmount(product, incomeRate(player, data))
+		data.coins += amount
+		toast(player, ("+%s coins from %s!"):format(Util.formatNumber(amount), product.displayName), "good")
+	elseif product.kind == "eggs" then
+		local egg = Config.Eggs[product.egg]
+		local names = {}
+		for _ = 1, product.count do
+			local typeName = Util.rollCloudType(rng, egg.odds)
+			addCloud(player, data, typeName, 1, nil, true)
+			data.stats.hatched += 1
+			table.insert(names, Config.CloudTypes[typeName].rarity .. " " .. typeName)
+		end
+		toast(player, ("%s hatched: %s!"):format(product.displayName, table.concat(names, ", ")), "good")
+	else
+		return false
 	end
-	return false
+	task.defer(refresh, player)
+	return true
 end
 
 -- Joining and leaving ---------------------------------------------------------
@@ -1385,10 +1546,29 @@ function Weather.init(gameState: Instance, onStormEnd: (string) -> ())
 	local duration = Config.Weather.DurationSeconds
 	local rng = Random.new()
 
-	local weights = {}
-	for name, info in Config.Weather.Types do
-		weights[name] = info.weight
+	local function currentWeights()
+		local weights = {}
+		local eventOn = Util.weeklyEventActive(os.time())
+		for name, info in Config.Weather.Types do
+			local weight = info.weight
+			if eventOn and Config.WeeklyEvent.ExtraWeights[name] then
+				weight += Config.WeeklyEvent.ExtraWeights[name]
+			end
+			if weight > 0 then
+				weights[name] = weight
+			end
+		end
+		return weights
 	end
+
+	-- Keep the event banner up to date for everyone.
+	task.spawn(function()
+		while true do
+			local eventOn = Util.weeklyEventActive(os.time())
+			gameState:SetAttribute("Event", if eventOn then Config.WeeklyEvent.Name else "")
+			task.wait(30)
+		end
+	end)
 
 	gameState:SetAttribute("Weather", "")
 	gameState:SetAttribute("WeatherEndsAt", 0)
@@ -1399,7 +1579,7 @@ function Weather.init(gameState: Instance, onStormEnd: (string) -> ())
 			gameState:SetAttribute("NextWeatherAt", workspace:GetServerTimeNow() + interval)
 			task.wait(interval)
 
-			local name = Util.pickWeighted(rng, weights)
+			local name = Util.pickWeighted(rng, currentWeights())
 			gameState:SetAttribute("WeatherEndsAt", workspace:GetServerTimeNow() + duration)
 			gameState:SetAttribute("Weather", name)
 			task.wait(duration)
@@ -2420,12 +2600,28 @@ local function renderStore()
 			end, not owned },
 		})
 	end
-	local charm = Config.DevProducts.StormCharm
-	addRow(C.Pink, charm.displayName .. " (you have " .. state.stormCharms .. ")", charm.description, {
-		{ "Buy", C.Green, function()
-			promptProduct("StormCharm")
-		end },
+	-- Free Storm Charm for watching an ad.
+	local adsLeft = math.max(0, (state.adLimit or 0) - (state.adViewsToday or 0))
+	addRow(C.Blue, "Free Storm Charm", ("Watch a short ad · %d left today · you have %d"):format(adsLeft, state.stormCharms), {
+		{ "Watch", C.Blue, function()
+			act("WatchAd")
+		end, adsLeft > 0 },
 	})
+	for _, productName in Config.ProductOrder do
+		local product = Config.DevProducts[productName]
+		local detail = product.description
+		if product.kind == "coins" then
+			detail = ("Get %s coins right now · %s"):format(
+				Util.formatNumber(Util.coinPackAmount(product, state.rate or 0)), product.description)
+		elseif product.kind == "charm" then
+			detail = product.description .. " You have " .. state.stormCharms .. "."
+		end
+		addRow(if product.kind == "eggs" then C.Gold else C.Pink, product.displayName, detail, {
+			{ "Buy", C.Green, function()
+				promptProduct(productName)
+			end },
+		})
+	end
 end
 
 local function renderGift()
@@ -2606,8 +2802,13 @@ RunService.Heartbeat:Connect(function(dt)
 		weatherLabel.BackgroundColor3 = C.Pink
 	else
 		local nextAt = GameState:GetAttribute("NextWeatherAt")
-		weatherLabel.Text = if nextAt then "Next storm in " .. Util.formatTime(nextAt - now) else "Clear skies"
-		weatherLabel.BackgroundColor3 = C.Dark
+		local event = GameState:GetAttribute("Event") or ""
+		local text = if nextAt then "Next storm in " .. Util.formatTime(nextAt - now) else "Clear skies"
+		if event ~= "" then
+			text = event .. "! Stronger storms · " .. text
+		end
+		weatherLabel.Text = text
+		weatherLabel.BackgroundColor3 = if event ~= "" then Color3.fromRGB(40, 150, 130) else C.Dark
 	end
 	if currentPanel == "Shop" and state then
 		panelSubtitle.Text = "Restocks in " .. Util.formatTime(state.shop.endsAt - now)
@@ -2708,6 +2909,19 @@ function Effects.setWeather(name: string)
 		emitter.SpreadAngle = Vector2.new(40, 40)
 		emitter.Enabled = true
 		tweenColor({ TintColor = Color3.fromRGB(255, 235, 255), Brightness = 0.05, Saturation = 0.4 })
+	elseif name == "AuroraStorm" then
+		emitter.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(90, 255, 200)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 160, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(210, 120, 255)),
+		})
+		emitter.Size = NumberSequence.new(0.6)
+		emitter.Speed = NumberRange.new(3, 6)
+		emitter.Lifetime = NumberRange.new(5, 7)
+		emitter.Rate = 150
+		emitter.SpreadAngle = Vector2.new(60, 60)
+		emitter.Enabled = true
+		tweenColor({ TintColor = Color3.fromRGB(200, 255, 235), Brightness = 0.05, Saturation = 0.3 })
 	else
 		emitter.Enabled = false
 		tweenColor({ TintColor = Color3.fromRGB(255, 255, 255), Brightness = 0, Saturation = 0 })
