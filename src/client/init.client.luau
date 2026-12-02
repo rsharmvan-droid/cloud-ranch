@@ -58,11 +58,13 @@ Gui.new("UIListLayout", {
 	Parent = topBar,
 })
 local function pill(width: number, color: Color3)
-	return Gui.new("Frame", {
+	local frame = Gui.new("Frame", {
 		Size = UDim2.new(width, -4, 1, 0),
 		BackgroundColor3 = color,
 		Parent = topBar,
 	}, { Gui.corner(14), Gui.stroke(Color3.fromRGB(255, 255, 255), 2), Gui.padding(6) })
+	Gui.shine(frame)
+	return frame
 end
 local coinsLabel = Gui.label("0 coins", {
 	Size = UDim2.fromScale(1, 1),
@@ -134,13 +136,13 @@ local menu = Gui.new("Frame", {
 })
 local menuButtons = {}
 for _, entry in {
-	{ "Clouds", C.Blue },
-	{ "Shop", C.Pink },
-	{ "Pens", C.Green },
-	{ "Store", C.Gold },
-	{ "Home", C.Dark },
+	{ "Clouds", C.Blue, "☁️ Clouds" },
+	{ "Shop", C.Pink, "🥚 Shop" },
+	{ "Pens", C.Green, "🏡 Pens" },
+	{ "Store", C.Gold, "💎 Store" },
+	{ "Home", C.Dark, "🧭 Home" },
 } do
-	local button = Gui.button(entry[1], entry[2], { Size = UDim2.new(0.2, -5, 1, 0), Parent = menu })
+	local button = Gui.button(entry[3], entry[2], { Size = UDim2.new(0.2, -5, 1, 0), Parent = menu })
 	Gui.stroke(Color3.fromRGB(255, 255, 255), 2).Parent = button
 	menuButtons[entry[1]] = button
 end
@@ -551,6 +553,9 @@ function renderPanel()
 		panel.Visible = false
 		return
 	end
+	if not panel.Visible then
+		Gui.popIn(panel)
+	end
 	panel.Visible = true
 	panelSubtitle.Text = ""
 	clearBody()
@@ -579,8 +584,14 @@ end
 
 -- Top bar and tutorial ---------------------------------------------------------
 
+local lastCoins = nil
 local function updateStats(coins: number, pending: number, rate: number)
-	coinsLabel.Text = Util.formatNumber(coins) .. " coins"
+	-- Bounce on a real collect or purchase, not the slow Auto Collect trickle.
+	if lastCoins and coins - lastCoins > math.max(rate * 2, 1) then
+		Gui.bump(coinsLabel.Parent)
+	end
+	lastCoins = coins
+	coinsLabel.Text = "🪙 " .. Util.formatNumber(coins)
 	rateLabel.Text = "+" .. Util.formatNumber(rate) .. "/s"
 	if state and state.passes and state.passes.AutoCollect then
 		collectButton.Text = "Auto"

@@ -2,6 +2,8 @@
 	Gui: tiny helpers for building the on-screen interface in code.
 ]]
 
+local TweenService = game:GetService("TweenService")
+
 local Gui = {}
 
 Gui.Colors = {
@@ -93,7 +95,53 @@ function Gui.button(text: string, color: Color3, props)
 	for key, value in props or {} do
 		button[key] = value
 	end
+	Gui.juice(button)
 	return button
+end
+
+-- A soft top-to-bottom shine, so flat colours look a bit glossy.
+function Gui.shine(inst: GuiObject)
+	Gui.new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(205, 205, 215)),
+		Parent = inst,
+	})
+end
+
+-- Makes a button grow a little on hover and squish when pressed.
+function Gui.juice(button: GuiButton)
+	button.AutoButtonColor = false
+	Gui.shine(button)
+	local scale = Gui.new("UIScale", { Parent = button })
+	local function to(value: number, time: number)
+		TweenService:Create(scale, TweenInfo.new(time, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = value }):Play()
+	end
+	button.MouseEnter:Connect(function()
+		to(1.06, 0.15)
+	end)
+	button.MouseLeave:Connect(function()
+		to(1, 0.15)
+	end)
+	button.MouseButton1Down:Connect(function()
+		to(0.92, 0.08)
+	end)
+	button.MouseButton1Up:Connect(function()
+		to(1.06, 0.15)
+	end)
+end
+
+-- Pops a frame in: starts slightly small and springs to full size.
+function Gui.popIn(frame: GuiObject)
+	local scale = frame:FindFirstChildOfClass("UIScale") or Gui.new("UIScale", { Parent = frame })
+	scale.Scale = 0.85
+	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+
+-- A quick bounce, for a number that just went up.
+function Gui.bump(inst: GuiObject)
+	local scale = inst:FindFirstChildOfClass("UIScale") or Gui.new("UIScale", { Parent = inst })
+	scale.Scale = 1.12
+	TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
 return Gui

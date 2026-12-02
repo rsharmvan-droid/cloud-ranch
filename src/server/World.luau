@@ -148,12 +148,37 @@ function World.buildCloud(typeName: string, level: number, mutation: string?): M
 	ball(Vector3.new(0.45, 0.25, -1.35) * s, 0.38 * s, black, Enum.Material.SmoothPlastic)
 	ball(Vector3.new(-0.85, -0.18, -1.2) * s, 0.42 * s, pink, Enum.Material.SmoothPlastic)
 	ball(Vector3.new(0.85, -0.18, -1.2) * s, 0.42 * s, pink, Enum.Material.SmoothPlastic)
+	-- Little white shines make the eyes look alive.
+	local white = Color3.fromRGB(255, 255, 255)
+	ball(Vector3.new(-0.38, 0.33, -1.5) * s, 0.13 * s, white, Enum.Material.Neon)
+	ball(Vector3.new(0.52, 0.33, -1.5) * s, 0.13 * s, white, Enum.Material.Neon)
+	-- A small smile made of three dots.
+	for i, x in { -0.16, 0, 0.16 } do
+		local y = if i == 2 then -0.2 else -0.13
+		ball(Vector3.new(x, y, -1.42) * s, 0.12 * s, black, Enum.Material.SmoothPlastic)
+	end
 
 	if mutation == "Rainbow" then
 		CollectionService:AddTag(body, "RainbowPart")
 		for _, part in fluff do
 			CollectionService:AddTag(part, "RainbowPart")
 		end
+	end
+	if not mutationInfo and (info.rarity == "Rare" or info.rarity == "Legendary") then
+		-- Rare clouds shimmer softly so they stand out in a pen.
+		local shimmer = Instance.new("ParticleEmitter")
+		shimmer.Rate = if info.rarity == "Legendary" then 5 else 2
+		shimmer.Lifetime = NumberRange.new(1.2, 2)
+		shimmer.Speed = NumberRange.new(0.5, 1.2)
+		shimmer.SpreadAngle = Vector2.new(180, 180)
+		shimmer.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.3, 0.3 * s),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		shimmer.Color = ColorSequence.new(rarity.color)
+		shimmer.LightEmission = 1
+		shimmer.Parent = body
 	end
 	if mutationInfo then
 		local sparkle = Instance.new("ParticleEmitter")
@@ -174,6 +199,189 @@ function World.buildCloud(typeName: string, level: number, mutation: string?): M
 	return model
 end
 
+-- Scenery -------------------------------------------------------------------
+
+local LEAF_COLORS = {
+	Color3.fromRGB(255, 190, 215), -- cherry pink
+	Color3.fromRGB(170, 235, 200), -- mint
+	Color3.fromRGB(255, 225, 160), -- butter yellow
+	Color3.fromRGB(200, 190, 255), -- lilac
+}
+local FLOWER_COLORS = {
+	Color3.fromRGB(255, 120, 160),
+	Color3.fromRGB(255, 215, 90),
+	Color3.fromRGB(130, 190, 255),
+	Color3.fromRGB(255, 255, 255),
+	Color3.fromRGB(205, 145, 255),
+}
+
+local function decorPart(parent, props)
+	props.CanCollide = false
+	props.CanQuery = false
+	props.CanTouch = false
+	return newPart(parent, props)
+end
+
+-- A round, candy-coloured tree.
+local function buildTree(parent, cf: CFrame, rng: Random)
+	local height = rng:NextNumber(5, 8)
+	local leaf = LEAF_COLORS[rng:NextInteger(1, #LEAF_COLORS)]
+	uprightCylinder(parent, cf * CFrame.new(0, height / 2, 0), height, 1.2, {
+		Color = Color3.fromRGB(175, 130, 105),
+		Material = Enum.Material.Wood,
+		CanCollide = true,
+	})
+	local top = cf * CFrame.new(0, height, 0)
+	for _, puff in {
+		{ Vector3.new(0, 1, 0), 5 },
+		{ Vector3.new(1.8, 0, 0.6), 3.6 },
+		{ Vector3.new(-1.6, 0.2, -0.8), 3.4 },
+		{ Vector3.new(0.2, 0.1, 1.9), 3.2 },
+	} do
+		decorPart(parent, {
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * puff[2] * rng:NextNumber(0.9, 1.1),
+			CFrame = top * CFrame.new(puff[1]),
+			Color = leaf,
+			Material = Enum.Material.SmoothPlastic,
+		})
+	end
+end
+
+-- A tiny flower: stem plus a bright head.
+local function buildFlower(parent, cf: CFrame, rng: Random)
+	decorPart(parent, {
+		Size = Vector3.new(0.15, 0.9, 0.15),
+		CFrame = cf * CFrame.new(0, 0.45, 0),
+		Color = Color3.fromRGB(90, 175, 90),
+	})
+	decorPart(parent, {
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * rng:NextNumber(0.5, 0.75),
+		CFrame = cf * CFrame.new(0, 1, 0),
+		Color = FLOWER_COLORS[rng:NextInteger(1, #FLOWER_COLORS)],
+		Material = Enum.Material.SmoothPlastic,
+	})
+end
+
+-- Soft white cloud puffs hugging the bottom of an island.
+local function buildUnderClouds(parent, cf: CFrame, radius: number, rng: Random)
+	local count = math.floor(radius / 3)
+	for i = 1, count do
+		local a = (i / count) * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		local dist = radius * rng:NextNumber(0.75, 1.0)
+		local size = rng:NextNumber(radius * 0.3, radius * 0.45)
+		decorPart(parent, {
+			Name = "UnderCloud",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * size,
+			CFrame = cf * CFrame.new(math.cos(a) * dist, -radius * 0.35 - rng:NextNumber(0, 4), math.sin(a) * dist),
+			Color = Color3.fromRGB(250, 252, 255),
+			Material = Enum.Material.SmoothPlastic,
+			Transparency = 0.05,
+			CastShadow = false,
+		})
+	end
+end
+
+-- True if a spot on the island (x, z from its centre) is free for decoration.
+local function isOpenSpot(x: number, z: number): boolean
+	for _, offset in PEN_OFFSETS do
+		if math.abs(x - offset.X) < PEN_SIZE / 2 + 3 and math.abs(z - offset.Z) < PEN_SIZE / 2 + 3 then
+			return false
+		end
+	end
+	if (Vector2.new(x, z) - Vector2.new(TANK_OFFSET.X, TANK_OFFSET.Z)).Magnitude < 7 then
+		return false
+	end
+	-- Keep the path from the bridge to the spawn point clear.
+	if math.abs(x) < 9 and z < 0 then
+		return false
+	end
+	return true
+end
+
+local function decorateIsland(parent, cf: CFrame, islandR: number, seed: number)
+	local rng = Random.new(seed)
+	local decor = Instance.new("Folder")
+	decor.Name = "Decor"
+	decor.Parent = parent
+	-- Trees around the rim.
+	for i = 0, 17 do
+		local a = i / 18 * math.pi * 2 + rng:NextNumber(-0.08, 0.08)
+		local dist = islandR - rng:NextNumber(3, 5)
+		local x, z = math.cos(a) * dist, math.sin(a) * dist
+		if isOpenSpot(x, z) and rng:NextNumber() < 0.6 then
+			buildTree(decor, cf * CFrame.new(x, 0, z), rng)
+		end
+	end
+	-- Flowers scattered in the gaps.
+	local placed = 0
+	for _ = 1, 200 do
+		if placed >= 40 then
+			break
+		end
+		local a = rng:NextNumber() * math.pi * 2
+		local dist = math.sqrt(rng:NextNumber()) * (islandR - 2)
+		local x, z = math.cos(a) * dist, math.sin(a) * dist
+		if isOpenSpot(x, z) then
+			buildFlower(decor, cf * CFrame.new(x, 0, z), rng)
+			placed += 1
+		end
+	end
+	buildUnderClouds(decor, cf, islandR, rng)
+end
+
+-- Lighting --------------------------------------------------------------------
+
+local function lightingEffect(className: string, name: string, props)
+	local effect = Lighting:FindFirstChild(name) or Instance.new(className)
+	effect.Name = name
+	for key, value in props do
+		effect[key] = value
+	end
+	effect.Parent = Lighting
+	return effect
+end
+
+-- A bright, soft, pastel look: warm sun, gentle bloom, a little extra colour.
+local function setupLighting()
+	Lighting.ClockTime = 14.5
+	Lighting.Brightness = 2.4
+	Lighting.Ambient = Color3.fromRGB(125, 130, 160)
+	Lighting.OutdoorAmbient = Color3.fromRGB(170, 175, 205)
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 0.5
+	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.5
+
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	atmosphere.Density = 0.28
+	atmosphere.Offset = 0.15
+	atmosphere.Color = Color3.fromRGB(215, 230, 255)
+	atmosphere.Decay = Color3.fromRGB(165, 195, 255)
+	atmosphere.Glare = 0.3
+	atmosphere.Haze = 1.2
+	atmosphere.Parent = Lighting
+
+	lightingEffect("BloomEffect", "SoftBloom", { Intensity = 0.6, Size = 28, Threshold = 1.6 })
+	lightingEffect("ColorCorrectionEffect", "PastelGrade", {
+		Saturation = 0.15,
+		Contrast = 0.08,
+		Brightness = 0.02,
+		TintColor = Color3.fromRGB(255, 250, 245),
+	})
+	lightingEffect("SunRaysEffect", "SunRays", { Intensity = 0.06, Spread = 0.7 })
+
+	-- Real 3D clouds drifting across the sky.
+	local terrain = Workspace.Terrain
+	local skyClouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	skyClouds.Cover = 0.55
+	skyClouds.Density = 0.6
+	skyClouds.Color = Color3.fromRGB(255, 255, 255)
+	skyClouds.Parent = terrain
+end
+
 -- Island building -------------------------------------------------------------
 
 local function buildHub()
@@ -192,6 +400,8 @@ local function buildHub()
 		Color = ROCK,
 		Material = Enum.Material.Rock,
 	})
+
+	buildUnderClouds(hub, CFrame.new(0, h, 0), Config.Plots.HubRadius, Random.new(99))
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "HubSpawn"
@@ -249,6 +459,8 @@ local function buildIsland(index: number)
 		Color = ROCK,
 		Material = Enum.Material.Rock,
 	})
+
+	decorateIsland(folder, cf, islandR, index)
 
 	-- Bridge to the hub
 	local bridgeStart = Config.Plots.HubRadius - 2
@@ -354,14 +566,7 @@ function World.init()
 		end
 	end
 
-	Lighting.ClockTime = 14.5
-	if not Lighting:FindFirstChildOfClass("Atmosphere") then
-		local atmosphere = Instance.new("Atmosphere")
-		atmosphere.Density = 0.3
-		atmosphere.Color = Color3.fromRGB(200, 225, 255)
-		atmosphere.Decay = Color3.fromRGB(150, 190, 255)
-		atmosphere.Parent = Lighting
-	end
+	setupLighting()
 
 	islandsFolder = Instance.new("Folder")
 	islandsFolder.Name = "Islands"
