@@ -591,7 +591,7 @@ local function updateStats(coins: number, pending: number, rate: number)
 		Gui.bump(coinsLabel.Parent)
 	end
 	lastCoins = coins
-	coinsLabel.Text = "🪙 " .. Util.formatNumber(coins)
+	coinsLabel.Text = "💰 " .. Util.formatNumber(coins)
 	rateLabel.Text = "+" .. Util.formatNumber(rate) .. "/s"
 	if state and state.passes and state.passes.AutoCollect then
 		collectButton.Text = "Auto"
