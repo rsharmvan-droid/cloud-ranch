@@ -133,9 +133,9 @@ Config.Eggs = {
 -- Create these on the Creator Dashboard, then paste the IDs here.
 -- While an ID is 0, the item shows as "coming soon" and can't be bought.
 Config.GamePasses = {
-	ExtraPen = { id = 0, displayName = "Extra Pen", description = "Unlocks a 4th pen on your island." },
-	DoubleDrizzle = { id = 0, displayName = "2x Drizzle", description = "All your clouds earn double, forever." },
-	AutoCollect = { id = 0, displayName = "Auto Collect", description = "Drizzle goes straight into your coins." },
+	ExtraPen = { id = 2107114987, displayName = "Extra Pen", description = "Unlocks a 4th pen on your island." },
+	DoubleDrizzle = { id = 2108752410, displayName = "2x Drizzle", description = "All your clouds earn double, forever." },
+	AutoCollect = { id = 2104139057, displayName = "Auto Collect", description = "Drizzle goes straight into your coins." },
 }
 Config.PassOrder = { "ExtraPen", "DoubleDrizzle", "AutoCollect" }
 
@@ -145,14 +145,14 @@ Config.PassOrder = { "ExtraPen", "DoubleDrizzle", "AutoCollect" }
 --        "adCharm": the free Storm Charm a player gets for watching a rewarded video ad
 Config.DevProducts = {
 	StormCharm = {
-		id = 0,
+		id = 3738352910,
 		kind = "charm",
 		displayName = "Storm Charm",
 		description = "Doubles mutation odds for your clouds in the next storm.",
 		suggestedPrice = 25,
 	},
 	CoinsSmall = {
-		id = 0,
+		id = 3738353122,
 		kind = "coins",
 		seconds = 15 * 60,
 		minCoins = 750,
@@ -161,7 +161,7 @@ Config.DevProducts = {
 		suggestedPrice = 29,
 	},
 	CoinsMedium = {
-		id = 0,
+		id = 3738353200,
 		kind = "coins",
 		seconds = 60 * 60,
 		minCoins = 4000,
@@ -170,7 +170,7 @@ Config.DevProducts = {
 		suggestedPrice = 99,
 	},
 	CoinsLarge = {
-		id = 0,
+		id = 3738353337,
 		kind = "coins",
 		seconds = 8 * 60 * 60,
 		minCoins = 40000,
@@ -179,7 +179,7 @@ Config.DevProducts = {
 		suggestedPrice = 499,
 	},
 	StormEggBundle = {
-		id = 0,
+		id = 3738354585,
 		kind = "eggs",
 		egg = "Storm",
 		count = 3,
@@ -188,7 +188,7 @@ Config.DevProducts = {
 		suggestedPrice = 149,
 	},
 	GoldenEgg = {
-		id = 0,
+		id = 3738354667,
 		kind = "eggs",
 		egg = "Golden",
 		count = 1,
@@ -197,7 +197,7 @@ Config.DevProducts = {
 		suggestedPrice = 199,
 	},
 	AdStormCharm = {
-		id = 0,
+		id = 3738354790,
 		kind = "adCharm",
 		displayName = "Free Storm Charm",
 		description = "Reward for watching a short ad. Make this product, but players never pay for it.",
