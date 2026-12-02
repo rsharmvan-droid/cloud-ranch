@@ -741,6 +741,11 @@ function Ranch.init(remotesFolder: any, shopPrompt: ProximityPrompt)
 						local amount = math.floor(data.pending)
 						data.coins += amount
 						data.pending -= amount
+						-- Auto Collect owners never tap Collect, so move the tutorial on for them.
+						if data.tutorialStep == 2 then
+							data.tutorialStep = 3
+							task.defer(refresh, player)
+						end
 					end
 					remotes.Stats:FireClient(player, { coins = data.coins, pending = data.pending, rate = rate })
 					World.setTank(plotIndex, data.pending)

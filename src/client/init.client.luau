@@ -669,11 +669,35 @@ Remotes.State.OnClientEvent:Connect(function(newState)
 	end
 end)
 
+-- Which prices in the open panel the player can afford right now.
+-- When this changes, the panel is redrawn so Buy buttons light up.
+local function affordKey(): string
+	if not state then
+		return ""
+	end
+	local parts = {}
+	if currentPanel == "Shop" then
+		for _, offer in state.shop.offers do
+			table.insert(parts, if state.coins >= Config.Eggs[offer.egg].price then "1" else "0")
+		end
+	elseif currentPanel == "Pens" then
+		for _, pen in state.pens do
+			local cost = pen.upgradeCost or pen.unlockCost
+			table.insert(parts, if cost and state.coins >= cost then "1" else "0")
+		end
+	end
+	return table.concat(parts)
+end
+
 Remotes.Stats.OnClientEvent:Connect(function(stats)
 	if state then
+		local before = affordKey()
 		state.coins = stats.coins
 		state.pending = stats.pending
 		state.rate = stats.rate
+		if (currentPanel == "Shop" or currentPanel == "Pens") and affordKey() ~= before then
+			renderPanel()
+		end
 	end
 	updateStats(stats.coins, stats.pending, stats.rate)
 end)
