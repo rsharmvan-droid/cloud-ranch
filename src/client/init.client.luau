@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -164,6 +165,27 @@ for _, entry in {
 	Gui.stroke(Color3.fromRGB(255, 255, 255), 2).Parent = button
 	menuButtons[entry[1]] = button
 end
+
+-- Phones and small screens: shrink the whole UI, and keep the bottom menu
+-- clear of the thumbstick (left) and jump button (right) on touch devices.
+local uiScale = Gui.new("UIScale", { Parent = screen })
+local menuLimit = menu:FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
+local function fitToScreen()
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local viewport = camera.ViewportSize
+	local scale = math.clamp(math.min(viewport.X / 900, viewport.Y / 600), 0.6, 1)
+	uiScale.Scale = scale
+	local width = 620
+	if UserInputService.TouchEnabled then
+		width = math.clamp((viewport.X - 330) / scale, 300, 620)
+	end
+	menuLimit.MaxSize = Vector2.new(width, 56)
+end
+fitToScreen()
+Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitToScreen)
 
 -- Panel (the window in the middle).
 local panel = Gui.new("Frame", {
