@@ -1,0 +1,522 @@
+--[[
+	World: builds the floating islands, pens and cloud creatures out of
+	simple parts, so the game runs in an empty place with no map.
+
+	Once the game works, you can make it prettier in Studio: everything here
+	is built when the server starts, so either tweak the numbers below or
+	replace pieces with your own models later.
+]]
+
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Util = require(ReplicatedStorage.Shared.Util)
+
+local World = {}
+
+local GRASS = Color3.fromRGB(120, 205, 110)
+local ROCK = Color3.fromRGB(150, 135, 170)
+local FENCE = Color3.fromRGB(255, 245, 230)
+local BRIDGE = Color3.fromRGB(245, 248, 255)
+
+-- Island layout, in studs from the island centre. -Z points at the hub.
+local PEN_OFFSETS = {
+	Vector3.new(-17, 0, 6),
+	Vector3.new(0, 0, 20),
+	Vector3.new(17, 0, 6),
+	Vector3.new(-17, 0, -16), -- pen 4 (Extra Pen game pass)
+}
+local PEN_SIZE = 16
+-- 8 cloud spots inside a pen (a 3x3 grid without the middle).
+local SLOT_OFFSETS = {
+	Vector3.new(-5, 0, -5), Vector3.new(0, 0, -5), Vector3.new(5, 0, -5),
+	Vector3.new(-5, 0, 0), Vector3.new(5, 0, 0),
+	Vector3.new(-5, 0, 5), Vector3.new(0, 0, 5), Vector3.new(5, 0, 5),
+}
+local TANK_OFFSET = Vector3.new(17, 0, -16)
+local SPAWN_OFFSET = Vector3.new(0, 0, -8)
+local SIGN_OFFSET = Vector3.new(0, 0, -29)
+
+local islandsFolder: Folder
+local plots = {} -- plots[i] = { index, cframe, owner, folder, cloudsFolder, wildFolder, pens, tankLabel, signLabel }
+
+-- Helpers -------------------------------------------------------------------
+
+local function newPart(parent: Instance, props)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Material = Enum.Material.SmoothPlastic
+	for key, value in props do
+		part[key] = value
+	end
+	part.Parent = parent
+	return part
+end
+
+-- A cylinder standing upright (Roblox cylinders lie on their side by default).
+local function uprightCylinder(parent, cframe: CFrame, height: number, diameter: number, props)
+	props.Shape = Enum.PartType.Cylinder
+	props.Size = Vector3.new(height, diameter, diameter)
+	props.CFrame = cframe * CFrame.Angles(0, 0, math.rad(90))
+	return newPart(parent, props)
+end
+
+local function billboard(adornee: BasePart, text: string, color: Color3, offsetY: number, width: number?)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(width or 10, 2)
+	gui.StudsOffset = Vector3.new(0, offsetY, 0)
+	gui.MaxDistance = 150
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.3
+	label.Text = text
+	label.Parent = gui
+	gui.Adornee = adornee
+	gui.Parent = adornee
+	return label
+end
+
+local function prompt(parent: BasePart, actionText: string, objectText: string, holdDuration: number?)
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = actionText
+	p.ObjectText = objectText
+	p.HoldDuration = holdDuration or 0
+	p.MaxActivationDistance = 14
+	p.RequiresLineOfSight = false
+	p.Parent = parent
+	return p
+end
+
+-- Cloud creatures -----------------------------------------------------------
+
+-- Builds a cloud creature: a fluffy ball with eyes and blushing cheeks.
+function World.buildCloud(typeName: string, level: number, mutation: string?): Model
+	local info = Config.CloudTypes[typeName]
+	local rarity = Config.Rarities[info.rarity]
+	local s = info.size * (1 + 0.15 * (level - 1))
+
+	local color = info.color
+	local material = Enum.Material.SmoothPlastic
+	local mutationInfo = mutation and Config.Mutations[mutation]
+	if mutationInfo then
+		color = color:Lerp(mutationInfo.color, 0.6)
+		material = mutationInfo.material
+	end
+
+	local model = Instance.new("Model")
+	model.Name = typeName
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+
+	local function ball(offset: Vector3, diameter: number, partColor: Color3, partMaterial)
+		return newPart(model, {
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * diameter,
+			CFrame = CFrame.new(offset),
+			Color = partColor,
+			Material = partMaterial,
+			CanCollide = false,
+			CanQuery = true,
+			CastShadow = false,
+		})
+	end
+
+	local body = ball(Vector3.zero, 3 * s, color, material)
+	body.Name = "Body"
+	model.PrimaryPart = body
+
+	local fluff = {
+		ball(Vector3.new(-1.35, -0.3, 0.2) * s, 2.1 * s, color, material),
+		ball(Vector3.new(1.35, -0.3, 0.2) * s, 2.1 * s, color, material),
+		ball(Vector3.new(0, 0.95, 0.45) * s, 2 * s, color, material),
+		ball(Vector3.new(0, -0.65, 0.8) * s, 2 * s, color, material),
+	}
+
+	-- Face (the front is -Z, the way the model "looks").
+	local black = Color3.fromRGB(30, 30, 40)
+	local pink = Color3.fromRGB(255, 160, 185)
+	ball(Vector3.new(-0.45, 0.25, -1.35) * s, 0.38 * s, black, Enum.Material.SmoothPlastic)
+	ball(Vector3.new(0.45, 0.25, -1.35) * s, 0.38 * s, black, Enum.Material.SmoothPlastic)
+	ball(Vector3.new(-0.85, -0.18, -1.2) * s, 0.42 * s, pink, Enum.Material.SmoothPlastic)
+	ball(Vector3.new(0.85, -0.18, -1.2) * s, 0.42 * s, pink, Enum.Material.SmoothPlastic)
+
+	if mutation == "Rainbow" then
+		CollectionService:AddTag(body, "RainbowPart")
+		for _, part in fluff do
+			CollectionService:AddTag(part, "RainbowPart")
+		end
+	end
+	if mutationInfo then
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Rate = 6
+		sparkle.Lifetime = NumberRange.new(1, 1.6)
+		sparkle.Speed = NumberRange.new(1, 2)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Size = NumberSequence.new(0.35 * s, 0)
+		sparkle.Color = ColorSequence.new(mutationInfo.color)
+		sparkle.LightEmission = 1
+		sparkle.Parent = body
+	end
+
+	local title = Util.cloudName({ type = typeName, level = level, mutation = mutation })
+	billboard(body, title, rarity.color, 2.6 * s, 8)
+
+	CollectionService:AddTag(model, "CloudVisual")
+	return model
+end
+
+-- Island building -------------------------------------------------------------
+
+local function buildHub()
+	local hub = Instance.new("Folder")
+	hub.Name = "Hub"
+	hub.Parent = islandsFolder
+	local h = Config.Plots.Height
+	local centre = CFrame.new(0, h - 3, 0)
+
+	uprightCylinder(hub, centre, 6, Config.Plots.HubRadius * 2, { Name = "HubGround", Color = GRASS, Material = Enum.Material.Grass })
+	newPart(hub, {
+		Name = "HubRock",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * Config.Plots.HubRadius * 1.6,
+		CFrame = CFrame.new(0, h - Config.Plots.HubRadius * 0.8 - 1, 0),
+		Color = ROCK,
+		Material = Enum.Material.Rock,
+	})
+
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "HubSpawn"
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Size = Vector3.new(8, 1, 8)
+	spawn.CFrame = CFrame.new(0, h + 0.5, 12)
+	spawn.Color = Color3.fromRGB(255, 255, 255)
+	spawn.Material = Enum.Material.SmoothPlastic
+	spawn.Duration = 0 -- no force field
+	spawn.Parent = hub
+
+	-- Sky Shop kiosk
+	local counter = newPart(hub, {
+		Name = "SkyShop",
+		Size = Vector3.new(10, 4, 4),
+		CFrame = CFrame.new(0, h + 2, -10),
+		Color = Color3.fromRGB(120, 175, 255),
+	})
+	newPart(hub, {
+		Name = "SkyShopRoof",
+		Size = Vector3.new(12, 1, 6),
+		CFrame = CFrame.new(0, h + 9, -10),
+		Color = Color3.fromRGB(255, 200, 230),
+	})
+	for _, x in { -5.5, 5.5 } do
+		newPart(hub, { Size = Vector3.new(0.6, 5, 0.6), CFrame = CFrame.new(x, h + 6, -10), Color = FENCE })
+	end
+	billboard(counter, "SKY SHOP", Color3.fromRGB(255, 255, 255), 7, 12)
+	local shopPrompt = prompt(counter, "Open", "Sky Shop")
+	shopPrompt.Name = "ShopPrompt"
+	CollectionService:AddTag(counter, "SkyShopCounter")
+	return shopPrompt
+end
+
+local function buildIsland(index: number)
+	local angle = (index - 1) / Config.Plots.Count * math.pi * 2
+	local h = Config.Plots.Height
+	local r = Config.Plots.Radius
+	local position = Vector3.new(math.cos(angle) * r, h, math.sin(angle) * r)
+	-- Island's -Z (its LookVector) faces the hub.
+	local cf = CFrame.lookAt(position, Vector3.new(0, h, 0))
+	local islandR = Config.Plots.IslandRadius
+
+	local folder = Instance.new("Folder")
+	folder.Name = "Island" .. index
+	folder.Parent = islandsFolder
+
+	uprightCylinder(folder, cf * CFrame.new(0, -3, 0), 6, islandR * 2, { Name = "Ground", Color = GRASS, Material = Enum.Material.Grass })
+	newPart(folder, {
+		Name = "Rock",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * islandR * 1.7,
+		CFrame = cf * CFrame.new(0, -islandR * 0.85 - 1, 0),
+		Color = ROCK,
+		Material = Enum.Material.Rock,
+	})
+
+	-- Bridge to the hub
+	local bridgeStart = Config.Plots.HubRadius - 2
+	local bridgeEnd = r - islandR + 2
+	local bridgeLength = bridgeEnd - bridgeStart
+	local dir = Vector3.new(position.X, 0, position.Z).Unit
+	local mid = dir * (bridgeStart + bridgeLength / 2) + Vector3.new(0, h - 0.5, 0)
+	newPart(folder, {
+		Name = "Bridge",
+		Size = Vector3.new(8, 1, bridgeLength),
+		CFrame = CFrame.lookAt(mid, Vector3.new(0, h - 0.5, 0)),
+		Color = BRIDGE,
+		Material = Enum.Material.SmoothPlastic,
+	})
+
+	-- Sign with the owner's name
+	local signPost = newPart(folder, {
+		Name = "Sign",
+		Size = Vector3.new(0.8, 6, 0.8),
+		CFrame = cf * CFrame.new(SIGN_OFFSET + Vector3.new(5, 3, 0)),
+		Color = FENCE,
+	})
+	local signLabel = billboard(signPost, "Free ranch", Color3.fromRGB(255, 255, 255), 5, 16)
+
+	-- Pens
+	local pens = {}
+	for penIndex, offset in PEN_OFFSETS do
+		local penCf = cf * CFrame.new(offset)
+		local floor = newPart(folder, {
+			Name = "Pen" .. penIndex,
+			Size = Vector3.new(PEN_SIZE, 0.4, PEN_SIZE),
+			CFrame = penCf * CFrame.new(0, 0.2, 0),
+			Color = Color3.fromRGB(235, 245, 255),
+		})
+		local half = PEN_SIZE / 2
+		local rails = {}
+		for _, railCf in {
+			CFrame.new(0, 1.5, -half), CFrame.new(0, 1.5, half),
+			CFrame.new(-half, 1.5, 0) * CFrame.Angles(0, math.rad(90), 0),
+			CFrame.new(half, 1.5, 0) * CFrame.Angles(0, math.rad(90), 0),
+		} do
+			table.insert(rails, newPart(folder, {
+				Size = Vector3.new(PEN_SIZE, 0.5, 0.5),
+				CFrame = penCf * railCf,
+				Color = FENCE,
+				CanCollide = false,
+			}))
+		end
+		for _, corner in { Vector3.new(-half, 0, -half), Vector3.new(half, 0, -half), Vector3.new(-half, 0, half), Vector3.new(half, 0, half) } do
+			table.insert(rails, newPart(folder, {
+				Size = Vector3.new(0.8, 2.6, 0.8),
+				CFrame = penCf * CFrame.new(corner + Vector3.new(0, 1.3, 0)),
+				Color = FENCE,
+				CanCollide = false,
+			}))
+		end
+		local label = billboard(floor, "", Color3.fromRGB(255, 255, 255), 9, 12)
+		pens[penIndex] = { floor = floor, rails = rails, label = label, cframe = penCf }
+	end
+
+	-- Drizzle tank (collect coins here)
+	local tankCf = cf * CFrame.new(TANK_OFFSET)
+	local tank = uprightCylinder(folder, tankCf * CFrame.new(0, 3.5, 0), 7, 6, {
+		Name = "DrizzleTank",
+		Color = Color3.fromRGB(110, 185, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.25,
+	})
+	uprightCylinder(folder, tankCf * CFrame.new(0, 7.3, 0), 0.6, 6.6, { Color = FENCE })
+	tank:SetAttribute("Plot", index)
+	CollectionService:AddTag(tank, "DrizzleTank")
+	local tankLabel = billboard(tank, "", Color3.fromRGB(255, 255, 255), 6, 10)
+	local tankPrompt = prompt(tank, "Collect", "Drizzle Tank")
+
+	local cloudsFolder = Instance.new("Folder")
+	cloudsFolder.Name = "PenClouds"
+	cloudsFolder.Parent = folder
+	local wildFolder = Instance.new("Folder")
+	wildFolder.Name = "WildClouds"
+	wildFolder.Parent = folder
+
+	plots[index] = {
+		index = index,
+		cframe = cf,
+		owner = nil,
+		folder = folder,
+		cloudsFolder = cloudsFolder,
+		wildFolder = wildFolder,
+		pens = pens,
+		tankLabel = tankLabel,
+		tankPrompt = tankPrompt,
+		signLabel = signLabel,
+	}
+end
+
+-- Public API ----------------------------------------------------------------
+
+function World.init()
+	if Config.RemoveBaseplate then
+		local baseplate = Workspace:FindFirstChild("Baseplate")
+		if baseplate then
+			baseplate:Destroy()
+		end
+	end
+
+	Lighting.ClockTime = 14.5
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		local atmosphere = Instance.new("Atmosphere")
+		atmosphere.Density = 0.3
+		atmosphere.Color = Color3.fromRGB(200, 225, 255)
+		atmosphere.Decay = Color3.fromRGB(150, 190, 255)
+		atmosphere.Parent = Lighting
+	end
+
+	islandsFolder = Instance.new("Folder")
+	islandsFolder.Name = "Islands"
+	islandsFolder.Parent = Workspace
+
+	local shopPrompt = buildHub()
+	for i = 1, Config.Plots.Count do
+		buildIsland(i)
+		World.renderPens(i, nil)
+	end
+	return shopPrompt
+end
+
+function World.getPlot(index: number)
+	return plots[index]
+end
+
+function World.claimPlot(player: Player): number?
+	for i = 1, Config.Plots.Count do
+		local plot = plots[i]
+		if not plot.owner then
+			plot.owner = player
+			plot.signLabel.Text = player.DisplayName .. "'s Ranch"
+			return i
+		end
+	end
+	return nil
+end
+
+function World.releasePlot(index: number)
+	local plot = plots[index]
+	if not plot then
+		return
+	end
+	plot.owner = nil
+	plot.signLabel.Text = "Free ranch"
+	plot.tankLabel.Text = ""
+	plot.cloudsFolder:ClearAllChildren()
+	plot.wildFolder:ClearAllChildren()
+	World.renderPens(index, nil)
+end
+
+function World.spawnCFrame(index: number): CFrame
+	local cf = plots[index].cframe
+	-- Stand near the bridge, facing the pens.
+	return cf * CFrame.new(SPAWN_OFFSET + Vector3.new(0, 4, 0)) * CFrame.Angles(0, math.pi, 0)
+end
+
+function World.setTank(index: number, pending: number)
+	plots[index].tankLabel.Text = "Drizzle: " .. Util.formatNumber(pending)
+end
+
+--[[
+	Redraws the pens and the clouds inside them.
+	penInfo is nil for an empty plot, or a list of
+	{ unlocked, capacity, count, unlockCost?, passOnly? } for pens 1-4.
+]]
+function World.renderPens(index: number, penInfo, clouds)
+	local plot = plots[index]
+	for penIndex, pen in plot.pens do
+		local info = penInfo and penInfo[penIndex]
+		local unlocked = info ~= nil and info.unlocked
+		pen.floor.Transparency = if unlocked then 0 else 0.6
+		for _, rail in pen.rails do
+			rail.Transparency = if unlocked then 0 else 0.7
+		end
+		if not info then
+			pen.label.Text = ""
+		elseif unlocked then
+			pen.label.Text = ("Pen %d  (%d/%d)"):format(penIndex, info.count, info.capacity)
+		elseif info.passOnly then
+			pen.label.Text = "Pen 4  (Extra Pen pass)"
+		else
+			pen.label.Text = ("Pen %d  (locked: %s coins)"):format(penIndex, Util.formatNumber(info.unlockCost or 0))
+		end
+	end
+
+	plot.cloudsFolder:ClearAllChildren()
+	if not clouds then
+		return
+	end
+
+	-- Group penned clouds by pen, in a stable order.
+	local byPen = {}
+	for _, cloud in clouds do
+		if cloud.pen then
+			byPen[cloud.pen] = byPen[cloud.pen] or {}
+			table.insert(byPen[cloud.pen], cloud)
+		end
+	end
+	local lookAt = (plot.cframe * CFrame.new(SPAWN_OFFSET)).Position
+	for penIndex, list in byPen do
+		local pen = plot.pens[penIndex]
+		if pen then
+			table.sort(list, function(a, b)
+				return (tonumber(string.sub(a.id, 2)) or 0) < (tonumber(string.sub(b.id, 2)) or 0)
+			end)
+			for slot, cloud in list do
+				local offset = SLOT_OFFSETS[slot]
+				if offset and Config.CloudTypes[cloud.type] then
+					local pos = (pen.cframe * CFrame.new(offset + Vector3.new(0, 4, 0))).Position
+					local model = World.buildCloud(cloud.type, cloud.level, cloud.mutation)
+					model:PivotTo(CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z)))
+					model.Parent = plot.cloudsFolder
+				end
+			end
+		end
+	end
+end
+
+-- Wild clouds -----------------------------------------------------------------
+
+function World.wildCount(index: number): number
+	return #plots[index].wildFolder:GetChildren()
+end
+
+function World.wildModels(index: number)
+	return plots[index].wildFolder:GetChildren()
+end
+
+-- Spawns a catchable baby cloud over the island.
+-- position is optional; onCatch(player, model) runs when someone uses the prompt.
+function World.spawnWild(index: number, typeName: string, onCatch, position: Vector3?, tutorialUserId: number?)
+	local plot = plots[index]
+	if not position then
+		local rng = Random.new()
+		local a = rng:NextNumber() * math.pi * 2
+		local dist = rng:NextNumber(6, Config.Plots.IslandRadius - 8)
+		position = (plot.cframe * CFrame.new(math.cos(a) * dist, rng:NextNumber(4, 6), math.sin(a) * dist)).Position
+	end
+
+	local model = World.buildCloud(typeName, 1, nil)
+	model:ScaleTo(0.7) -- babies are small
+	local spawnPos = (plot.cframe * CFrame.new(SPAWN_OFFSET)).Position
+	model:PivotTo(CFrame.lookAt(position, Vector3.new(spawnPos.X, position.Y, spawnPos.Z)))
+	model:SetAttribute("Plot", index)
+	model:SetAttribute("CloudType", typeName)
+	model:SetAttribute("ExpiresAt", os.time() + Config.Wild.LifetimeSeconds)
+	if tutorialUserId then
+		model:SetAttribute("TutorialFor", tutorialUserId)
+	end
+	CollectionService:AddTag(model, "WildCloud")
+
+	local rarity = Config.CloudTypes[typeName].rarity
+	local catchPrompt = prompt(model.PrimaryPart, "Catch", "Baby " .. typeName .. " (" .. rarity .. ")")
+	catchPrompt.Triggered:Connect(function(player)
+		onCatch(player, model)
+	end)
+
+	model.Parent = plot.wildFolder
+	return model
+end
+
+function World.tutorialCloudPosition(index: number): Vector3
+	return (plots[index].cframe * CFrame.new(SPAWN_OFFSET + Vector3.new(0, 4, 10))).Position
+end
+
+return World

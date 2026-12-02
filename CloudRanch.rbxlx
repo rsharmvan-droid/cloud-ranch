@@ -1,0 +1,2944 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX12"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX2"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--[[
+	Config: every number that shapes Cloud Ranch lives here.
+	Change values here to rebalance the game. Both the server and the
+	players' devices read this file, so prices and odds always match.
+]]
+
+local Config = {}
+
+-- Saving --------------------------------------------------------------------
+-- Changing this name starts everyone over with fresh data.
+Config.DataStoreName = "CloudRanch_v1"
+Config.AutosaveSeconds = 120
+
+-- World ---------------------------------------------------------------------
+Config.Plots = {
+	Count = 8, -- islands per server (also the max players per server)
+	Radius = 150, -- distance from the central hub to each island
+	Height = 100, -- how high the islands float
+	IslandRadius = 36,
+	HubRadius = 30,
+}
+-- Removes the grey "Baseplate" part from Roblox's default template so the
+-- islands really float. Set to false if you build your own map.
+Config.RemoveBaseplate = true
+
+-- Rarities and clouds -------------------------------------------------------
+Config.RarityOrder = { "Common", "Uncommon", "Rare", "Legendary" }
+
+Config.Rarities = {
+	Common = { color = Color3.fromRGB(215, 220, 230), wildWeight = 70 },
+	Uncommon = { color = Color3.fromRGB(95, 210, 125), wildWeight = 25 },
+	Rare = { color = Color3.fromRGB(85, 160, 255), wildWeight = 4.5 },
+	Legendary = { color = Color3.fromRGB(255, 195, 60), wildWeight = 0.5 },
+}
+
+-- income = drizzle coins per second at level 1 with no mutation
+Config.CloudOrder = { "Puff", "Wisp", "Drizzle", "Breeze", "Fog", "Thunderhead", "Sunbeam", "Nimbus" }
+Config.CloudTypes = {
+	Puff = { rarity = "Common", income = 1, size = 1.0, color = Color3.fromRGB(255, 255, 255) },
+	Wisp = { rarity = "Common", income = 1.5, size = 0.9, color = Color3.fromRGB(225, 235, 255) },
+	Drizzle = { rarity = "Uncommon", income = 4, size = 1.05, color = Color3.fromRGB(165, 200, 235) },
+	Breeze = { rarity = "Uncommon", income = 5, size = 1.0, color = Color3.fromRGB(185, 250, 225) },
+	Fog = { rarity = "Rare", income = 14, size = 1.15, color = Color3.fromRGB(170, 170, 185) },
+	Thunderhead = { rarity = "Rare", income = 20, size = 1.2, color = Color3.fromRGB(115, 115, 150) },
+	Sunbeam = { rarity = "Legendary", income = 60, size = 1.3, color = Color3.fromRGB(255, 225, 140) },
+	Nimbus = { rarity = "Legendary", income = 90, size = 1.35, color = Color3.fromRGB(255, 185, 230) },
+}
+
+-- Merging two identical clouds (same type and level) makes one cloud a level
+-- higher. Each level multiplies income, so merging always beats keeping two.
+Config.MaxLevel = 5
+Config.LevelMultiplier = 2.5
+-- Selling gives this many seconds' worth of the cloud's income.
+Config.SellSeconds = 20
+
+-- Weather and mutations -----------------------------------------------------
+Config.Mutations = {
+	Snowy = { multiplier = 2, color = Color3.fromRGB(170, 225, 255), material = Enum.Material.Glass },
+	Charged = { multiplier = 3, color = Color3.fromRGB(255, 235, 80), material = Enum.Material.Neon },
+	Rainbow = { multiplier = 5, color = Color3.fromRGB(255, 140, 220), material = Enum.Material.Neon },
+}
+
+Config.Weather = {
+	IntervalSeconds = 8 * 60, -- time between storms in the live game
+	StudioIntervalSeconds = 90, -- shorter while you test in Studio
+	DurationSeconds = 45,
+	CharmMultiplier = 2, -- a Storm Charm doubles the mutation chance for one storm
+	Types = {
+		-- chance = odds that EACH penned cloud mutates when the storm passes
+		Snowstorm = { displayName = "Snowstorm", mutation = "Snowy", chance = 0.12, weight = 40 },
+		Thunderstorm = { displayName = "Thunderstorm", mutation = "Charged", chance = 0.10, weight = 40 },
+		RainbowStorm = { displayName = "Rainbow Storm", mutation = "Rainbow", chance = 0.06, weight = 20 },
+	},
+}
+
+-- Pens ----------------------------------------------------------------------
+-- Pens 1-3 are bought with coins. Pen 4 comes with the Extra Pen game pass.
+Config.PenUnlockCosts = { 0, 500, 5000 }
+Config.PenCapacities = { 4, 6, 8 } -- capacity at upgrade level 1, 2, 3
+Config.PenUpgradeCosts = { 1000, 8000 } -- times the pen's number
+Config.StorageLimit = 30 -- clouds not in a pen
+
+-- Offline earnings ----------------------------------------------------------
+Config.OfflineCapSeconds = 8 * 3600
+
+-- Wild clouds ---------------------------------------------------------------
+Config.Wild = {
+	MaxPerIsland = 3,
+	SpawnEverySeconds = 12,
+	LifetimeSeconds = 90, -- uncaught clouds drift away after this
+}
+
+-- Sky Shop ------------------------------------------------------------------
+-- The shop restocks for every server at the same moment. Each restock rolls
+-- which eggs appear and how many each player can buy.
+Config.ShopRestockSeconds = 5 * 60
+Config.EggOrder = { "Fluff", "Misty", "Storm", "Golden" }
+Config.Eggs = {
+	Fluff = {
+		displayName = "Fluff Egg",
+		price = 100,
+		odds = { Common = 80, Uncommon = 19, Rare = 1 },
+		stock = { 3, 5 },
+		appearChance = 1,
+	},
+	Misty = {
+		displayName = "Misty Egg",
+		price = 1500,
+		odds = { Common = 30, Uncommon = 55, Rare = 14, Legendary = 1 },
+		stock = { 1, 3 },
+		appearChance = 1,
+	},
+	Storm = {
+		displayName = "Storm Egg",
+		price = 15000,
+		odds = { Uncommon = 40, Rare = 52, Legendary = 8 },
+		stock = { 1, 2 },
+		appearChance = 0.6,
+	},
+	Golden = {
+		displayName = "Golden Egg",
+		price = 75000,
+		odds = { Rare = 70, Legendary = 30 },
+		stock = { 1, 1 },
+		appearChance = 0.25,
+	},
+}
+
+-- Monetization --------------------------------------------------------------
+-- Create these on the Creator Dashboard, then paste the IDs here.
+-- While an ID is 0, the item shows as "coming soon" and can't be bought.
+Config.GamePasses = {
+	ExtraPen = { id = 0, displayName = "Extra Pen", description = "Unlocks a 4th pen on your island." },
+	DoubleDrizzle = { id = 0, displayName = "2x Drizzle", description = "All your clouds earn double, forever." },
+	AutoCollect = { id = 0, displayName = "Auto Collect", description = "Drizzle goes straight into your coins." },
+}
+Config.PassOrder = { "ExtraPen", "DoubleDrizzle", "AutoCollect" }
+
+Config.DevProducts = {
+	StormCharm = {
+		id = 0,
+		displayName = "Storm Charm",
+		description = "Doubles mutation odds for your clouds in the next storm.",
+	},
+}
+
+-- Testing -------------------------------------------------------------------
+-- When true, you own every game pass while playing in Studio (never live).
+Config.StudioGiveAllPasses = false
+
+return Config
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX1"><Properties><string name="Name">Util</string><ProtectedString name="Source"><![CDATA[--[[
+	Util: small helpers shared by the server and the players' devices.
+]]
+
+local Config = require(script.Parent.Config)
+
+local Util = {}
+
+function Util.levelMultiplier(level: number): number
+	return Config.LevelMultiplier ^ (level - 1)
+end
+
+function Util.mutationMultiplier(mutation: string?): number
+	if mutation and Config.Mutations[mutation] then
+		return Config.Mutations[mutation].multiplier
+	end
+	return 1
+end
+
+-- Coins per second for one cloud (before game pass boosts).
+function Util.cloudIncome(cloud): number
+	local info = Config.CloudTypes[cloud.type]
+	if not info then
+		return 0
+	end
+	return info.income * Util.levelMultiplier(cloud.level or 1) * Util.mutationMultiplier(cloud.mutation)
+end
+
+function Util.sellValue(cloud): number
+	return math.max(5, math.floor(Util.cloudIncome(cloud) * Config.SellSeconds))
+end
+
+function Util.cloudName(cloud): string
+	local name = cloud.type .. " Lv" .. tostring(cloud.level or 1)
+	if cloud.mutation then
+		name = cloud.mutation .. " " .. name
+	end
+	return name
+end
+
+local SUFFIXES = { "", "K", "M", "B", "T", "Qa" }
+
+function Util.formatNumber(n: number): string
+	if n < 1000 then
+		if n ~= math.floor(n) and n < 100 then
+			return string.format("%.1f", n)
+		end
+		return tostring(math.floor(n))
+	end
+	local i = 1
+	while n >= 1000 and i < #SUFFIXES do
+		n = n / 1000
+		i += 1
+	end
+	return string.format("%.2f", n):gsub("%.?0+$", "") .. SUFFIXES[i]
+end
+
+function Util.formatTime(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+-- Picks a key from { key = weight }. Keys are sorted so a seeded Random
+-- gives the same answer in every server.
+function Util.pickWeighted(rng: Random, weights): string
+	local keys = {}
+	local total = 0
+	for key, weight in weights do
+		table.insert(keys, key)
+		total += weight
+	end
+	table.sort(keys)
+	local roll = rng:NextNumber() * total
+	for _, key in keys do
+		roll -= weights[key]
+		if roll <= 0 then
+			return key
+		end
+	end
+	return keys[#keys]
+end
+
+function Util.typesOfRarity(rarity: string)
+	local list = {}
+	for _, typeName in Config.CloudOrder do
+		if Config.CloudTypes[typeName].rarity == rarity then
+			table.insert(list, typeName)
+		end
+	end
+	return list
+end
+
+-- Rolls a rarity from weights like { Common = 80, Rare = 20 }, then a cloud
+-- type of that rarity.
+function Util.rollCloudType(rng: Random, rarityWeights): string
+	local rarity = Util.pickWeighted(rng, rarityWeights)
+	local list = Util.typesOfRarity(rarity)
+	return list[rng:NextInteger(1, #list)]
+end
+
+function Util.wildRarityWeights()
+	local weights = {}
+	for rarity, info in Config.Rarities do
+		weights[rarity] = info.wildWeight
+	end
+	return weights
+end
+
+-- "Common 80% · Uncommon 19% · Rare 1%"
+function Util.oddsText(odds): string
+	local total = 0
+	for _, weight in odds do
+		total += weight
+	end
+	local parts = {}
+	for _, rarity in Config.RarityOrder do
+		local weight = odds[rarity]
+		if weight and weight > 0 then
+			local pct = weight / total * 100
+			local pctText = pct >= 1 and string.format("%d%%", math.floor(pct + 0.5)) or string.format("%.1f%%", pct)
+			table.insert(parts, rarity .. " " .. pctText)
+		end
+	end
+	return table.concat(parts, " · ")
+end
+
+-- Sky Shop -------------------------------------------------------------------
+function Util.restockId(now: number): number
+	return math.floor(now / Config.ShopRestockSeconds)
+end
+
+-- The same restockId always gives the same offers, in every server.
+function Util.shopOffers(restockId: number)
+	local rng = Random.new(restockId * 7919 + 17)
+	local offers = {}
+	for _, eggName in Config.EggOrder do
+		local egg = Config.Eggs[eggName]
+		local appears = rng:NextNumber() <= egg.appearChance
+		local stock = rng:NextInteger(egg.stock[1], egg.stock[2])
+		if appears then
+			table.insert(offers, { egg = eggName, stock = stock })
+		end
+	end
+	return offers
+end
+
+return Util
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX13"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX8"><Properties><string name="Name">Server</string><ProtectedString name="Source"><![CDATA[--[[
+	Cloud Ranch server entry point.
+	Creates the remotes, builds the world and starts the game systems.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Remotes: how players' devices talk to the server.
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+for _, name in { "State", "Stats", "Toast", "OpenPanel" } do
+	local event = Instance.new("RemoteEvent")
+	event.Name = name
+	event.Parent = remotes
+end
+local action = Instance.new("RemoteFunction")
+action.Name = "Action"
+action.Parent = remotes
+remotes.Parent = ReplicatedStorage
+
+-- Shared game state (weather) that every player can read.
+local gameState = Instance.new("Folder")
+gameState.Name = "GameState"
+gameState.Parent = ReplicatedStorage
+
+local World = require(script.World)
+local Weather = require(script.Weather)
+local Ranch = require(script.Ranch)
+
+local shopPrompt = World.init()
+Ranch.init(remotes, shopPrompt)
+Weather.init(gameState, Ranch.onStormEnd)
+
+print("[Cloud Ranch] Server started")
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX3"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[--[[
+	DataService: loads and saves each player's ranch with DataStoreService.
+
+	In Studio, saving only works after you turn on
+	Game Settings > Security > "Enable Studio Access to API Services"
+	(the game must be published once first). Without it you can still play,
+	but nothing is saved.
+]]
+
+local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+
+local DataService = {}
+
+-- profiles[player] = { data = table, canSave = boolean }
+local profiles = {}
+
+local store = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(Config.DataStoreName)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[DataService] DataStores unavailable, progress will not save: " .. tostring(result))
+	end
+end
+
+local function template()
+	return {
+		coins = 0,
+		pending = 0, -- drizzle waiting in the tank
+		lastOnline = 0,
+		nextCloudId = 1,
+		clouds = {}, -- ["c1"] = { id, type, level, mutation?, pen? }
+		pensUnlocked = 1,
+		penLevels = { 1, 1, 1, 1 },
+		tutorialStep = 1, -- 1 catch, 2 collect, 3 tips, 0 done
+		stormCharms = 0,
+		shop = { id = 0, bought = {} },
+		receipts = {},
+		stats = { caught = 0, hatched = 0, mutations = 0, merges = 0 },
+	}
+end
+
+local function deepCopy(t)
+	local copy = {}
+	for k, v in t do
+		copy[k] = if type(v) == "table" then deepCopy(v) else v
+	end
+	return copy
+end
+
+-- Fills in any fields added in newer versions of the game.
+local function reconcile(data, defaults)
+	for key, value in defaults do
+		if data[key] == nil then
+			data[key] = if type(value) == "table" then deepCopy(value) else value
+		elseif type(value) == "table" and type(data[key]) == "table" then
+			reconcile(data[key], value)
+		end
+	end
+end
+
+local function keyFor(player: Player): string
+	return "player_" .. player.UserId
+end
+
+-- Returns the player's data, or nil if they left or loading failed.
+function DataService.load(player: Player)
+	local data = nil
+	local canSave = store ~= nil
+
+	if store then
+		local attempts = if RunService:IsStudio() then 1 else 3
+		local loaded = false
+		for attempt = 1, attempts do
+			local ok, result = pcall(function()
+				return store:GetAsync(keyFor(player))
+			end)
+			if ok then
+				data = result
+				loaded = true
+				break
+			end
+			warn(("[DataService] Load failed for %s (try %d): %s"):format(player.Name, attempt, tostring(result)))
+			if attempt < attempts then
+				task.wait(2 * attempt)
+			end
+		end
+
+		if not loaded then
+			if RunService:IsStudio() then
+				-- Usually means Studio API access is off. Play without saving.
+				canSave = false
+			else
+				-- Never let someone play on blank data: it would overwrite their save.
+				player:Kick("We couldn't load your ranch. Please rejoin in a minute!")
+				return nil
+			end
+		end
+	end
+
+	if type(data) ~= "table" then
+		data = template()
+	else
+		reconcile(data, template())
+	end
+
+	if not player.Parent then
+		return nil -- left while loading
+	end
+
+	profiles[player] = { data = data, canSave = canSave }
+	return data
+end
+
+function DataService.get(player: Player)
+	local profile = profiles[player]
+	return profile and profile.data
+end
+
+function DataService.canSave(player: Player): boolean
+	local profile = profiles[player]
+	return profile ~= nil and profile.canSave
+end
+
+-- Returns { [player] = data } for everyone currently loaded.
+function DataService.all()
+	local list = {}
+	for player, profile in profiles do
+		list[player] = profile.data
+	end
+	return list
+end
+
+function DataService.save(player: Player): boolean
+	local profile = profiles[player]
+	if not profile or not profile.canSave or not store then
+		return false
+	end
+	profile.data.lastOnline = os.time()
+	for attempt = 1, 3 do
+		local ok, err = pcall(function()
+			store:UpdateAsync(keyFor(player), function()
+				return profile.data
+			end)
+		end)
+		if ok then
+			return true
+		end
+		warn(("[DataService] Save failed for %s (try %d): %s"):format(player.Name, attempt, tostring(err)))
+		task.wait(1)
+	end
+	return false
+end
+
+-- Saves and forgets a player who is leaving.
+function DataService.release(player: Player)
+	if profiles[player] then
+		DataService.save(player)
+		profiles[player] = nil
+	end
+end
+
+-- Autosave everyone every few minutes.
+task.spawn(function()
+	while true do
+		task.wait(Config.AutosaveSeconds)
+		for player in profiles do
+			task.spawn(DataService.save, player)
+		end
+	end
+end)
+
+-- Save everyone when the server shuts down.
+game:BindToClose(function()
+	local remaining = 0
+	for player in profiles do
+		remaining += 1
+		task.spawn(function()
+			DataService.save(player)
+			remaining -= 1
+		end)
+	end
+	local started = os.clock()
+	while remaining > 0 and os.clock() - started < 25 do
+		task.wait(0.1)
+	end
+end)
+
+return DataService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">Monetization</string><ProtectedString name="Source"><![CDATA[--[[
+	Monetization: game passes and developer products.
+
+	Game pass and product IDs go in Shared/Config. Purchases in Studio are
+	test purchases and never charge real Robux.
+]]
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local DataService = require(script.Parent.DataService)
+
+local Monetization = {}
+
+local owned = {} -- owned[player][passName] = true
+
+function Monetization.loadPasses(player: Player)
+	owned[player] = owned[player] or {}
+	for name, pass in Config.GamePasses do
+		if RunService:IsStudio() and Config.StudioGiveAllPasses then
+			owned[player][name] = true
+		elseif pass.id and pass.id > 0 then
+			local ok, has = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id)
+			end)
+			if ok and has then
+				owned[player][name] = true
+			end
+		end
+	end
+end
+
+function Monetization.owns(player: Player, passName: string): boolean
+	local list = owned[player]
+	return list ~= nil and list[passName] == true
+end
+
+function Monetization.forget(player: Player)
+	owned[player] = nil
+end
+
+--[[
+	callbacks.onPassChanged(player)                        after a pass purchase
+	callbacks.grantProduct(player, data, productName) -> boolean
+]]
+function Monetization.init(callbacks)
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+		if not purchased then
+			return
+		end
+		for name, pass in Config.GamePasses do
+			if pass.id == passId then
+				owned[player] = owned[player] or {}
+				owned[player][name] = true
+				callbacks.onPassChanged(player, name)
+			end
+		end
+	end)
+
+	MarketplaceService.ProcessReceipt = function(receipt)
+		local player = Players:GetPlayerByUserId(receipt.PlayerId)
+		if not player then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		local data = DataService.get(player)
+		if not data then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		-- Already granted (Roblox can send the same receipt again).
+		if table.find(data.receipts, receipt.PurchaseId) then
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+
+		local productName = nil
+		for name, product in Config.DevProducts do
+			if product.id == receipt.ProductId then
+				productName = name
+			end
+		end
+		if not productName then
+			warn("[Monetization] Unknown product id " .. tostring(receipt.ProductId))
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+
+		local ok, granted = pcall(callbacks.grantProduct, player, data, productName)
+		if not ok or not granted then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+
+		table.insert(data.receipts, receipt.PurchaseId)
+		while #data.receipts > 50 do
+			table.remove(data.receipts, 1)
+		end
+		task.spawn(DataService.save, player)
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+end
+
+return Monetization
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">Ranch</string><ProtectedString name="Source"><![CDATA[--[[
+	Ranch: the game rules. Catching, pens, income, merging, the Sky Shop,
+	gifting, storms and the tutorial all live here.
+
+	Players' devices never change data directly. They ask the server with
+	Remotes.Action, and every request is checked here first.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Util = require(ReplicatedStorage.Shared.Util)
+local DataService = require(script.Parent.DataService)
+local World = require(script.Parent.World)
+local Monetization = require(script.Parent.Monetization)
+
+local Ranch = {}
+
+local remotes: any
+local plotOf = {} -- plotOf[player] = island index
+local lastAction = {} -- rate limiting
+local lastWildSpawn = {} -- [plotIndex] = os.clock()
+local rng = Random.new()
+
+-- Helpers -------------------------------------------------------------------
+
+local function toast(player: Player, text: string, kind: string?)
+	remotes.Toast:FireClient(player, text, kind or "info")
+end
+
+local function isPenUnlocked(player: Player, data, penIndex: number): boolean
+	if penIndex <= 3 then
+		return penIndex <= data.pensUnlocked
+	end
+	return penIndex == 4 and Monetization.owns(player, "ExtraPen")
+end
+
+local function penCapacity(data, penIndex: number): number
+	local level = data.penLevels[penIndex] or 1
+	return Config.PenCapacities[level] or Config.PenCapacities[1]
+end
+
+local function penCount(data, penIndex: number): number
+	local n = 0
+	for _, cloud in data.clouds do
+		if cloud.pen == penIndex then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function storageCount(data): number
+	local n = 0
+	for _, cloud in data.clouds do
+		if not cloud.pen then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function findFreePen(player: Player, data): number?
+	for penIndex = 1, 4 do
+		if isPenUnlocked(player, data, penIndex) and penCount(data, penIndex) < penCapacity(data, penIndex) then
+			return penIndex
+		end
+	end
+	return nil
+end
+
+local function incomeRate(player: Player, data): number
+	local rate = 0
+	for _, cloud in data.clouds do
+		if cloud.pen then
+			rate += Util.cloudIncome(cloud)
+		end
+	end
+	if Monetization.owns(player, "DoubleDrizzle") then
+		rate *= 2
+	end
+	return rate
+end
+
+-- Adds a cloud, straight into a pen if there's room, else into storage.
+local function addCloud(player: Player, data, typeName: string, level: number?, mutation: string?)
+	local pen = findFreePen(player, data)
+	if not pen and storageCount(data) >= Config.StorageLimit then
+		return nil, "Your pens and storage are full! Merge or sell some clouds first."
+	end
+	local id = "c" .. data.nextCloudId
+	data.nextCloudId += 1
+	local cloud = { id = id, type = typeName, level = level or 1, mutation = mutation, pen = pen }
+	data.clouds[id] = cloud
+	return cloud
+end
+
+local function penInfoList(player: Player, data)
+	local list = {}
+	for penIndex = 1, 4 do
+		local unlocked = isPenUnlocked(player, data, penIndex)
+		local level = data.penLevels[penIndex] or 1
+		local upgradeCost = Config.PenUpgradeCosts[level]
+		table.insert(list, {
+			index = penIndex,
+			unlocked = unlocked,
+			capacity = penCapacity(data, penIndex),
+			count = penCount(data, penIndex),
+			level = level,
+			passOnly = penIndex == 4,
+			unlockCost = Config.PenUnlockCosts[penIndex],
+			upgradeCost = if upgradeCost then upgradeCost * penIndex else nil,
+		})
+	end
+	return list
+end
+
+local function shopSnapshot(data)
+	local restockId = Util.restockId(os.time())
+	if data.shop.id ~= restockId then
+		data.shop.id = restockId
+		data.shop.bought = {}
+	end
+	local offers = {}
+	for _, offer in Util.shopOffers(restockId) do
+		table.insert(offers, {
+			egg = offer.egg,
+			stock = offer.stock,
+			left = math.max(0, offer.stock - (data.shop.bought[offer.egg] or 0)),
+		})
+	end
+	return {
+		restockId = restockId,
+		endsAt = (restockId + 1) * Config.ShopRestockSeconds,
+		offers = offers,
+	}
+end
+
+-- Sends the player everything their screen needs, and redraws their island.
+local function refresh(player: Player)
+	local data = DataService.get(player)
+	local plotIndex = plotOf[player]
+	if not data or not plotIndex then
+		return
+	end
+
+	local clouds = {}
+	for _, cloud in data.clouds do
+		table.insert(clouds, {
+			id = cloud.id,
+			type = cloud.type,
+			level = cloud.level,
+			mutation = cloud.mutation,
+			pen = cloud.pen,
+		})
+	end
+	local pens = penInfoList(player, data)
+	local passes = {}
+	for name in Config.GamePasses do
+		passes[name] = Monetization.owns(player, name)
+	end
+
+	remotes.State:FireClient(player, {
+		coins = data.coins,
+		pending = data.pending,
+		rate = incomeRate(player, data),
+		clouds = clouds,
+		pens = pens,
+		storageCount = storageCount(data),
+		storageLimit = Config.StorageLimit,
+		tutorialStep = data.tutorialStep,
+		stormCharms = data.stormCharms,
+		passes = passes,
+		shop = shopSnapshot(data),
+		plotIndex = plotIndex,
+		canSave = DataService.canSave(player),
+	})
+	World.renderPens(plotIndex, pens, data.clouds)
+end
+
+local function collect(player: Player, data)
+	if data.pending < 1 then
+		return false, "Your Drizzle Tank is empty. Clouds in pens fill it over time."
+	end
+	local amount = math.floor(data.pending)
+	data.coins += amount
+	data.pending -= amount
+	if data.tutorialStep == 2 then
+		data.tutorialStep = 3
+	end
+	return true, "+" .. Util.formatNumber(amount) .. " coins!"
+end
+
+-- Catching wild clouds --------------------------------------------------------
+
+local function onCatch(player: Player, model: Model)
+	if not model.Parent or model:GetAttribute("Caught") then
+		return
+	end
+	if model:GetAttribute("Plot") ~= plotOf[player] then
+		toast(player, "That cloud belongs to another ranch!", "bad")
+		return
+	end
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	local typeName = model:GetAttribute("CloudType")
+	local cloud, err = addCloud(player, data, typeName, 1, nil)
+	if not cloud then
+		toast(player, err, "bad")
+		return
+	end
+	model:SetAttribute("Caught", true)
+	model:Destroy()
+	data.stats.caught += 1
+	if data.tutorialStep == 1 then
+		data.tutorialStep = 2
+	end
+	local rarity = Config.CloudTypes[typeName].rarity
+	local where = if cloud.pen then ("It's in Pen %d."):format(cloud.pen) else "Your pens are full, so it went to storage."
+	toast(player, ("Caught a %s %s! %s"):format(rarity, typeName, where), "good")
+	refresh(player)
+end
+
+local function spawnWildFor(player: Player)
+	local plotIndex = plotOf[player]
+	if not plotIndex then
+		return
+	end
+	local typeName = Util.rollCloudType(rng, Util.wildRarityWeights())
+	World.spawnWild(plotIndex, typeName, onCatch)
+	local rarity = Config.CloudTypes[typeName].rarity
+	if rarity == "Rare" or rarity == "Legendary" then
+		toast(player, ("A %s %s is drifting over your island!"):format(rarity, typeName), "good")
+	end
+end
+
+-- Actions players can request ------------------------------------------------
+
+local Actions = {}
+
+function Actions.Collect(player, data)
+	return collect(player, data)
+end
+
+-- Moves a cloud between a pen and storage.
+function Actions.TogglePen(player, data, cloudId)
+	local cloud = data.clouds[cloudId]
+	if not cloud then
+		return false, "Cloud not found."
+	end
+	if cloud.pen then
+		if storageCount(data) >= Config.StorageLimit then
+			return false, "Storage is full."
+		end
+		cloud.pen = nil
+		return true, Util.cloudName(cloud) .. " moved to storage."
+	end
+	local pen = findFreePen(player, data)
+	if not pen then
+		return false, "All your pens are full. Unlock or upgrade a pen!"
+	end
+	cloud.pen = pen
+	return true, Util.cloudName(cloud) .. " moved to Pen " .. pen .. "."
+end
+
+-- Merges a cloud with an identical one (same type and level).
+function Actions.Merge(player, data, cloudId)
+	local cloud = data.clouds[cloudId]
+	if not cloud then
+		return false, "Cloud not found."
+	end
+	if cloud.level >= Config.MaxLevel then
+		return false, "This cloud is already max level!"
+	end
+	-- Prefer using up a twin from storage so pens stay full.
+	local twin = nil
+	for id, other in data.clouds do
+		if id ~= cloudId and other.type == cloud.type and other.level == cloud.level then
+			if not twin or (twin.pen and not other.pen) then
+				twin = other
+			end
+		end
+	end
+	if not twin then
+		return false, ("You need another %s Lv%d to merge."):format(cloud.type, cloud.level)
+	end
+	-- Keep the better mutation of the two.
+	if Util.mutationMultiplier(twin.mutation) > Util.mutationMultiplier(cloud.mutation) then
+		cloud.mutation = twin.mutation
+	end
+	if not cloud.pen and twin.pen then
+		cloud.pen = twin.pen -- take over the twin's pen spot
+	end
+	data.clouds[twin.id] = nil
+	cloud.level += 1
+	data.stats.merges += 1
+	return true, ("Merged! %s is now level %d."):format(cloud.type, cloud.level)
+end
+
+function Actions.Sell(player, data, cloudId)
+	local cloud = data.clouds[cloudId]
+	if not cloud then
+		return false, "Cloud not found."
+	end
+	local value = Util.sellValue(cloud)
+	data.clouds[cloudId] = nil
+	data.coins += value
+	return true, ("Sold %s for %s coins."):format(Util.cloudName(cloud), Util.formatNumber(value))
+end
+
+function Actions.BuyEgg(player, data, eggName)
+	local egg = Config.Eggs[eggName]
+	if not egg then
+		return false, "That egg doesn't exist."
+	end
+	local snapshot = shopSnapshot(data)
+	local offer = nil
+	for _, o in snapshot.offers do
+		if o.egg == eggName then
+			offer = o
+		end
+	end
+	if not offer then
+		return false, "That egg isn't in stock right now."
+	end
+	if offer.left <= 0 then
+		return false, "Sold out! The Sky Shop restocks soon."
+	end
+	if data.coins < egg.price then
+		return false, "Not enough coins."
+	end
+	if not findFreePen(player, data) and storageCount(data) >= Config.StorageLimit then
+		return false, "Your pens and storage are full!"
+	end
+	data.coins -= egg.price
+	data.shop.bought[eggName] = (data.shop.bought[eggName] or 0) + 1
+	local typeName = Util.rollCloudType(rng, egg.odds)
+	local cloud = addCloud(player, data, typeName, 1, nil)
+	data.stats.hatched += 1
+	local rarity = Config.CloudTypes[typeName].rarity
+	return true, ("The %s hatched a %s %s!"):format(egg.displayName, rarity, cloud and cloud.type or typeName)
+end
+
+function Actions.UnlockPen(player, data, penIndex)
+	if type(penIndex) ~= "number" then
+		return false, "Bad pen."
+	end
+	if penIndex ~= data.pensUnlocked + 1 or penIndex > 3 then
+		return false, "Unlock the pens in order."
+	end
+	local cost = Config.PenUnlockCosts[penIndex]
+	if data.coins < cost then
+		return false, "Not enough coins."
+	end
+	data.coins -= cost
+	data.pensUnlocked = penIndex
+	return true, "Pen " .. penIndex .. " unlocked!"
+end
+
+function Actions.UpgradePen(player, data, penIndex)
+	if type(penIndex) ~= "number" or not isPenUnlocked(player, data, penIndex) then
+		return false, "Unlock this pen first."
+	end
+	local level = data.penLevels[penIndex] or 1
+	local baseCost = Config.PenUpgradeCosts[level]
+	if not baseCost then
+		return false, "This pen is fully upgraded."
+	end
+	local cost = baseCost * penIndex
+	if data.coins < cost then
+		return false, "Not enough coins."
+	end
+	data.coins -= cost
+	data.penLevels[penIndex] = level + 1
+	return true, ("Pen %d now holds %d clouds!"):format(penIndex, penCapacity(data, penIndex))
+end
+
+function Actions.Gift(player, data, cloudId, targetUserId)
+	local cloud = data.clouds[cloudId]
+	if not cloud then
+		return false, "Cloud not found."
+	end
+	if type(targetUserId) ~= "number" then
+		return false, "Pick a player."
+	end
+	local target = Players:GetPlayerByUserId(targetUserId)
+	if not target or target == player then
+		return false, "That player isn't here."
+	end
+	local targetData = DataService.get(target)
+	if not targetData then
+		return false, "That player is still loading."
+	end
+	local gift, err = addCloud(target, targetData, cloud.type, cloud.level, cloud.mutation)
+	if not gift then
+		return false, target.DisplayName .. "'s ranch is full."
+	end
+	data.clouds[cloudId] = nil
+	toast(target, ("%s gifted you a %s!"):format(player.DisplayName, Util.cloudName(cloud)), "good")
+	refresh(target)
+	task.spawn(DataService.save, player)
+	task.spawn(DataService.save, target)
+	return true, ("You gifted %s to %s!"):format(Util.cloudName(cloud), target.DisplayName)
+end
+
+function Actions.TutorialNext(player, data)
+	if data.tutorialStep == 3 then
+		data.tutorialStep = 0
+	end
+	return true, nil
+end
+
+-- The player's screen asks for a full update when it starts.
+function Actions.Sync(player, data)
+	return true, nil
+end
+
+function Actions.GoHome(player, data)
+	local plotIndex = plotOf[player]
+	local character = player.Character
+	if plotIndex and character then
+		character:PivotTo(World.spawnCFrame(plotIndex))
+	end
+	return true, nil
+end
+
+local NO_ARGS = { GoHome = true, Collect = true, TutorialNext = true, Sync = true }
+
+local function onAction(player: Player, name, arg1, arg2)
+	if type(name) ~= "string" or not Actions[name] then
+		return false, "Unknown action."
+	end
+	-- Ignore spam: at most ~8 actions per second.
+	local now = os.clock()
+	if lastAction[player] and now - lastAction[player] < 0.12 then
+		return false, nil
+	end
+	lastAction[player] = now
+
+	local data = DataService.get(player)
+	if not data then
+		return false, if name == "Sync" then nil else "Still loading your ranch..."
+	end
+	if not NO_ARGS[name] and type(arg1) ~= "string" and type(arg1) ~= "number" then
+		return false, "Bad request."
+	end
+
+	local ok, success, message = pcall(Actions[name], player, data, arg1, arg2)
+	if not ok then
+		warn("[Ranch] Action " .. name .. " failed: " .. tostring(success))
+		return false, "Something went wrong."
+	end
+	if success then
+		refresh(player)
+	end
+	return success, message
+end
+
+-- Storms ----------------------------------------------------------------------
+
+function Ranch.onStormEnd(weatherName: string)
+	local weather = Config.Weather.Types[weatherName]
+	if not weather then
+		return
+	end
+	local mutation = weather.mutation
+	local newMultiplier = Util.mutationMultiplier(mutation)
+
+	for player, data in DataService.all() do
+		local chance = weather.chance
+		local hasPenned = false
+		for _, cloud in data.clouds do
+			if cloud.pen then
+				hasPenned = true
+				break
+			end
+		end
+		local usedCharm = false
+		if hasPenned and data.stormCharms > 0 then
+			data.stormCharms -= 1
+			chance *= Config.Weather.CharmMultiplier
+			usedCharm = true
+		end
+
+		local mutated = {}
+		for _, cloud in data.clouds do
+			if cloud.pen and Util.mutationMultiplier(cloud.mutation) < newMultiplier and rng:NextNumber() < chance then
+				cloud.mutation = mutation
+				table.insert(mutated, cloud.type)
+			end
+		end
+		data.stats.mutations += #mutated
+
+		if #mutated > 0 then
+			toast(player, ("The %s mutated %d cloud(s) into %s: %s!"):format(
+				weather.displayName, #mutated, mutation, table.concat(mutated, ", ")), "good")
+		elseif hasPenned then
+			toast(player, "The " .. weather.displayName .. " passed. No mutations this time. Next storm soon!", "info")
+		end
+		if usedCharm then
+			toast(player, "Your Storm Charm was used up.", "info")
+		end
+		refresh(player)
+	end
+end
+
+-- Products ------------------------------------------------------------------
+
+local function grantProduct(player: Player, data, productName: string): boolean
+	if productName == "StormCharm" then
+		data.stormCharms += 1
+		toast(player, "Storm Charm ready! It boosts your odds in the next storm.", "good")
+		task.defer(refresh, player)
+		return true
+	end
+	return false
+end
+
+-- Joining and leaving ---------------------------------------------------------
+
+local function sendHome(player: Player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	local plotIndex = plotOf[player]
+	if root and plotIndex then
+		task.wait(0.1)
+		character:PivotTo(World.spawnCFrame(plotIndex))
+	end
+end
+
+local function setupLeaderstats(player: Player)
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Parent = stats
+	stats.Parent = player
+end
+
+-- Fix up anything that no longer fits (e.g. a refunded Extra Pen pass).
+local function sanitize(player: Player, data)
+	for id, cloud in data.clouds do
+		if not Config.CloudTypes[cloud.type] then
+			data.clouds[id] = nil
+		elseif cloud.pen and not isPenUnlocked(player, data, cloud.pen) then
+			cloud.pen = nil
+		end
+	end
+	for penIndex = 1, 4 do
+		while penCount(data, penIndex) > penCapacity(data, penIndex) do
+			for _, cloud in data.clouds do
+				if cloud.pen == penIndex then
+					cloud.pen = nil
+					break
+				end
+			end
+		end
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	local plotIndex = World.claimPlot(player)
+	if not plotIndex then
+		player:Kick("This server is full. Please try another one!")
+		return
+	end
+	plotOf[player] = plotIndex
+	setupLeaderstats(player)
+	player.CharacterAdded:Connect(function()
+		sendHome(player)
+	end)
+	if player.Character then
+		task.spawn(sendHome, player)
+	end
+
+	local data = DataService.load(player)
+	if not data or not player.Parent then
+		return
+	end
+	Monetization.loadPasses(player)
+	sanitize(player, data)
+
+	-- Offline earnings
+	if data.lastOnline > 0 then
+		local away = math.min(os.time() - data.lastOnline, Config.OfflineCapSeconds)
+		if away >= 60 then
+			local earned = incomeRate(player, data) * away
+			if earned >= 1 then
+				data.pending += earned
+				toast(player, ("Welcome back! Your clouds made %s drizzle while you were away."):format(Util.formatNumber(earned)), "good")
+			end
+		end
+	end
+	data.lastOnline = os.time()
+
+	if data.tutorialStep == 1 then
+		World.spawnWild(plotIndex, "Puff", onCatch, World.tutorialCloudPosition(plotIndex), player.UserId)
+		lastWildSpawn[plotIndex] = os.clock()
+	end
+	if not DataService.canSave(player) then
+		toast(player, "Saving is off. In Studio, turn on Game Settings > Security > Enable Studio Access to API Services.", "bad")
+	end
+	refresh(player)
+end
+
+local function onPlayerRemoving(player: Player)
+	local plotIndex = plotOf[player]
+	plotOf[player] = nil
+	lastAction[player] = nil
+	if plotIndex then
+		World.releasePlot(plotIndex)
+		lastWildSpawn[plotIndex] = nil
+	end
+	DataService.release(player)
+	Monetization.forget(player)
+end
+
+-- Start ---------------------------------------------------------------------
+
+function Ranch.init(remotesFolder: any, shopPrompt: ProximityPrompt)
+	remotes = remotesFolder
+
+	remotes.Action.OnServerInvoke = onAction
+
+	shopPrompt.Triggered:Connect(function(player)
+		remotes.OpenPanel:FireClient(player, "Shop")
+	end)
+
+	for i = 1, Config.Plots.Count do
+		World.getPlot(i).tankPrompt.Triggered:Connect(function(player)
+			if plotOf[player] ~= i then
+				toast(player, "This isn't your Drizzle Tank!", "bad")
+				return
+			end
+			local data = DataService.get(player)
+			if data then
+				local ok, message = collect(player, data)
+				toast(player, message, if ok then "good" else "info")
+				if ok then
+					refresh(player)
+				end
+			end
+		end)
+	end
+
+	Monetization.init({
+		onPassChanged = function(player, passName)
+			local data = DataService.get(player)
+			if data then
+				sanitize(player, data)
+			end
+			toast(player, "Thanks! " .. Config.GamePasses[passName].displayName .. " is active.", "good")
+			refresh(player)
+		end,
+		grantProduct = grantProduct,
+	})
+
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+
+	-- Income tick: once per second.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for player, data in DataService.all() do
+				local plotIndex = plotOf[player]
+				if plotIndex then
+					local rate = incomeRate(player, data)
+					data.pending += rate
+					if Monetization.owns(player, "AutoCollect") and data.pending >= 1 then
+						local amount = math.floor(data.pending)
+						data.coins += amount
+						data.pending -= amount
+					end
+					remotes.Stats:FireClient(player, { coins = data.coins, pending = data.pending, rate = rate })
+					World.setTank(plotIndex, data.pending)
+					local leaderstats = player:FindFirstChild("leaderstats")
+					local coins = leaderstats and leaderstats:FindFirstChild("Coins")
+					if coins then
+						coins.Value = math.floor(data.coins)
+					end
+				end
+			end
+		end
+	end)
+
+	-- Wild clouds and shop restocks.
+	task.spawn(function()
+		local lastRestock = Util.restockId(os.time())
+		while true do
+			task.wait(1)
+			local now = os.time()
+			for player, plotIndex in plotOf do
+				-- Drift away clouds nobody caught.
+				for _, model in World.wildModels(plotIndex) do
+					local expires = model:GetAttribute("ExpiresAt")
+					if expires and now >= expires and not model:GetAttribute("TutorialFor") then
+						model:Destroy()
+					end
+				end
+				local last = lastWildSpawn[plotIndex] or 0
+				if World.wildCount(plotIndex) < Config.Wild.MaxPerIsland and os.clock() - last >= Config.Wild.SpawnEverySeconds then
+					lastWildSpawn[plotIndex] = os.clock()
+					if DataService.get(player) then
+						spawnWildFor(player)
+					end
+				end
+			end
+
+			local restock = Util.restockId(now)
+			if restock ~= lastRestock then
+				lastRestock = restock
+				for player in plotOf do
+					toast(player, "The Sky Shop just restocked!", "info")
+					refresh(player)
+				end
+			end
+		end
+	end)
+end
+
+return Ranch
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">Weather</string><ProtectedString name="Source"><![CDATA[--[[
+	Weather: every few minutes a storm rolls over the whole server.
+	When it passes, each penned cloud may mutate (see Config.Weather).
+
+	The current weather is shared with players through attributes on
+	ReplicatedStorage.GameState:
+	  Weather        "" or a key of Config.Weather.Types
+	  WeatherEndsAt  server time when the current storm ends
+	  NextWeatherAt  server time when the next storm starts
+]]
+
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Util = require(ReplicatedStorage.Shared.Util)
+
+local Weather = {}
+
+function Weather.init(gameState: Instance, onStormEnd: (string) -> ())
+	local interval = if RunService:IsStudio()
+		then Config.Weather.StudioIntervalSeconds
+		else Config.Weather.IntervalSeconds
+	local duration = Config.Weather.DurationSeconds
+	local rng = Random.new()
+
+	local weights = {}
+	for name, info in Config.Weather.Types do
+		weights[name] = info.weight
+	end
+
+	gameState:SetAttribute("Weather", "")
+	gameState:SetAttribute("WeatherEndsAt", 0)
+
+	task.spawn(function()
+		while true do
+			gameState:SetAttribute("Weather", "")
+			gameState:SetAttribute("NextWeatherAt", workspace:GetServerTimeNow() + interval)
+			task.wait(interval)
+
+			local name = Util.pickWeighted(rng, weights)
+			gameState:SetAttribute("WeatherEndsAt", workspace:GetServerTimeNow() + duration)
+			gameState:SetAttribute("Weather", name)
+			task.wait(duration)
+
+			local ok, err = pcall(onStormEnd, name)
+			if not ok then
+				warn("[Weather] Storm end failed: " .. tostring(err))
+			end
+		end
+	end)
+end
+
+return Weather
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">World</string><ProtectedString name="Source"><![CDATA[--[[
+	World: builds the floating islands, pens and cloud creatures out of
+	simple parts, so the game runs in an empty place with no map.
+
+	Once the game works, you can make it prettier in Studio: everything here
+	is built when the server starts, so either tweak the numbers below or
+	replace pieces with your own models later.
+]]
+
+local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Util = require(ReplicatedStorage.Shared.Util)
+
+local World = {}
+
+local GRASS = Color3.fromRGB(120, 205, 110)
+local ROCK = Color3.fromRGB(150, 135, 170)
+local FENCE = Color3.fromRGB(255, 245, 230)
+local BRIDGE = Color3.fromRGB(245, 248, 255)
+
+-- Island layout, in studs from the island centre. -Z points at the hub.
+local PEN_OFFSETS = {
+	Vector3.new(-17, 0, 6),
+	Vector3.new(0, 0, 20),
+	Vector3.new(17, 0, 6),
+	Vector3.new(-17, 0, -16), -- pen 4 (Extra Pen game pass)
+}
+local PEN_SIZE = 16
+-- 8 cloud spots inside a pen (a 3x3 grid without the middle).
+local SLOT_OFFSETS = {
+	Vector3.new(-5, 0, -5), Vector3.new(0, 0, -5), Vector3.new(5, 0, -5),
+	Vector3.new(-5, 0, 0), Vector3.new(5, 0, 0),
+	Vector3.new(-5, 0, 5), Vector3.new(0, 0, 5), Vector3.new(5, 0, 5),
+}
+local TANK_OFFSET = Vector3.new(17, 0, -16)
+local SPAWN_OFFSET = Vector3.new(0, 0, -8)
+local SIGN_OFFSET = Vector3.new(0, 0, -29)
+
+local islandsFolder: Folder
+local plots = {} -- plots[i] = { index, cframe, owner, folder, cloudsFolder, wildFolder, pens, tankLabel, signLabel }
+
+-- Helpers -------------------------------------------------------------------
+
+local function newPart(parent: Instance, props)
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Material = Enum.Material.SmoothPlastic
+	for key, value in props do
+		part[key] = value
+	end
+	part.Parent = parent
+	return part
+end
+
+-- A cylinder standing upright (Roblox cylinders lie on their side by default).
+local function uprightCylinder(parent, cframe: CFrame, height: number, diameter: number, props)
+	props.Shape = Enum.PartType.Cylinder
+	props.Size = Vector3.new(height, diameter, diameter)
+	props.CFrame = cframe * CFrame.Angles(0, 0, math.rad(90))
+	return newPart(parent, props)
+end
+
+local function billboard(adornee: BasePart, text: string, color: Color3, offsetY: number, width: number?)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(width or 10, 2)
+	gui.StudsOffset = Vector3.new(0, offsetY, 0)
+	gui.MaxDistance = 150
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.3
+	label.Text = text
+	label.Parent = gui
+	gui.Adornee = adornee
+	gui.Parent = adornee
+	return label
+end
+
+local function prompt(parent: BasePart, actionText: string, objectText: string, holdDuration: number?)
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = actionText
+	p.ObjectText = objectText
+	p.HoldDuration = holdDuration or 0
+	p.MaxActivationDistance = 14
+	p.RequiresLineOfSight = false
+	p.Parent = parent
+	return p
+end
+
+-- Cloud creatures -----------------------------------------------------------
+
+-- Builds a cloud creature: a fluffy ball with eyes and blushing cheeks.
+function World.buildCloud(typeName: string, level: number, mutation: string?): Model
+	local info = Config.CloudTypes[typeName]
+	local rarity = Config.Rarities[info.rarity]
+	local s = info.size * (1 + 0.15 * (level - 1))
+
+	local color = info.color
+	local material = Enum.Material.SmoothPlastic
+	local mutationInfo = mutation and Config.Mutations[mutation]
+	if mutationInfo then
+		color = color:Lerp(mutationInfo.color, 0.6)
+		material = mutationInfo.material
+	end
+
+	local model = Instance.new("Model")
+	model.Name = typeName
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+
+	local function ball(offset: Vector3, diameter: number, partColor: Color3, partMaterial)
+		return newPart(model, {
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * diameter,
+			CFrame = CFrame.new(offset),
+			Color = partColor,
+			Material = partMaterial,
+			CanCollide = false,
+			CanQuery = true,
+			CastShadow = false,
+		})
+	end
+
+	local body = ball(Vector3.zero, 3 * s, color, material)
+	body.Name = "Body"
+	model.PrimaryPart = body
+
+	local fluff = {
+		ball(Vector3.new(-1.35, -0.3, 0.2) * s, 2.1 * s, color, material),
+		ball(Vector3.new(1.35, -0.3, 0.2) * s, 2.1 * s, color, material),
+		ball(Vector3.new(0, 0.95, 0.45) * s, 2 * s, color, material),
+		ball(Vector3.new(0, -0.65, 0.8) * s, 2 * s, color, material),
+	}
+
+	-- Face (the front is -Z, the way the model "looks").
+	local black = Color3.fromRGB(30, 30, 40)
+	local pink = Color3.fromRGB(255, 160, 185)
+	ball(Vector3.new(-0.45, 0.25, -1.35) * s, 0.38 * s, black, Enum.Material.SmoothPlastic)
+	ball(Vector3.new(0.45, 0.25, -1.35) * s, 0.38 * s, black, Enum.Material.SmoothPlastic)
+	ball(Vector3.new(-0.85, -0.18, -1.2) * s, 0.42 * s, pink, Enum.Material.SmoothPlastic)
+	ball(Vector3.new(0.85, -0.18, -1.2) * s, 0.42 * s, pink, Enum.Material.SmoothPlastic)
+
+	if mutation == "Rainbow" then
+		CollectionService:AddTag(body, "RainbowPart")
+		for _, part in fluff do
+			CollectionService:AddTag(part, "RainbowPart")
+		end
+	end
+	if mutationInfo then
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Rate = 6
+		sparkle.Lifetime = NumberRange.new(1, 1.6)
+		sparkle.Speed = NumberRange.new(1, 2)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Size = NumberSequence.new(0.35 * s, 0)
+		sparkle.Color = ColorSequence.new(mutationInfo.color)
+		sparkle.LightEmission = 1
+		sparkle.Parent = body
+	end
+
+	local title = Util.cloudName({ type = typeName, level = level, mutation = mutation })
+	billboard(body, title, rarity.color, 2.6 * s, 8)
+
+	CollectionService:AddTag(model, "CloudVisual")
+	return model
+end
+
+-- Island building -------------------------------------------------------------
+
+local function buildHub()
+	local hub = Instance.new("Folder")
+	hub.Name = "Hub"
+	hub.Parent = islandsFolder
+	local h = Config.Plots.Height
+	local centre = CFrame.new(0, h - 3, 0)
+
+	uprightCylinder(hub, centre, 6, Config.Plots.HubRadius * 2, { Name = "HubGround", Color = GRASS, Material = Enum.Material.Grass })
+	newPart(hub, {
+		Name = "HubRock",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * Config.Plots.HubRadius * 1.6,
+		CFrame = CFrame.new(0, h - Config.Plots.HubRadius * 0.8 - 1, 0),
+		Color = ROCK,
+		Material = Enum.Material.Rock,
+	})
+
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "HubSpawn"
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Size = Vector3.new(8, 1, 8)
+	spawn.CFrame = CFrame.new(0, h + 0.5, 12)
+	spawn.Color = Color3.fromRGB(255, 255, 255)
+	spawn.Material = Enum.Material.SmoothPlastic
+	spawn.Duration = 0 -- no force field
+	spawn.Parent = hub
+
+	-- Sky Shop kiosk
+	local counter = newPart(hub, {
+		Name = "SkyShop",
+		Size = Vector3.new(10, 4, 4),
+		CFrame = CFrame.new(0, h + 2, -10),
+		Color = Color3.fromRGB(120, 175, 255),
+	})
+	newPart(hub, {
+		Name = "SkyShopRoof",
+		Size = Vector3.new(12, 1, 6),
+		CFrame = CFrame.new(0, h + 9, -10),
+		Color = Color3.fromRGB(255, 200, 230),
+	})
+	for _, x in { -5.5, 5.5 } do
+		newPart(hub, { Size = Vector3.new(0.6, 5, 0.6), CFrame = CFrame.new(x, h + 6, -10), Color = FENCE })
+	end
+	billboard(counter, "SKY SHOP", Color3.fromRGB(255, 255, 255), 7, 12)
+	local shopPrompt = prompt(counter, "Open", "Sky Shop")
+	shopPrompt.Name = "ShopPrompt"
+	CollectionService:AddTag(counter, "SkyShopCounter")
+	return shopPrompt
+end
+
+local function buildIsland(index: number)
+	local angle = (index - 1) / Config.Plots.Count * math.pi * 2
+	local h = Config.Plots.Height
+	local r = Config.Plots.Radius
+	local position = Vector3.new(math.cos(angle) * r, h, math.sin(angle) * r)
+	-- Island's -Z (its LookVector) faces the hub.
+	local cf = CFrame.lookAt(position, Vector3.new(0, h, 0))
+	local islandR = Config.Plots.IslandRadius
+
+	local folder = Instance.new("Folder")
+	folder.Name = "Island" .. index
+	folder.Parent = islandsFolder
+
+	uprightCylinder(folder, cf * CFrame.new(0, -3, 0), 6, islandR * 2, { Name = "Ground", Color = GRASS, Material = Enum.Material.Grass })
+	newPart(folder, {
+		Name = "Rock",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * islandR * 1.7,
+		CFrame = cf * CFrame.new(0, -islandR * 0.85 - 1, 0),
+		Color = ROCK,
+		Material = Enum.Material.Rock,
+	})
+
+	-- Bridge to the hub
+	local bridgeStart = Config.Plots.HubRadius - 2
+	local bridgeEnd = r - islandR + 2
+	local bridgeLength = bridgeEnd - bridgeStart
+	local dir = Vector3.new(position.X, 0, position.Z).Unit
+	local mid = dir * (bridgeStart + bridgeLength / 2) + Vector3.new(0, h - 0.5, 0)
+	newPart(folder, {
+		Name = "Bridge",
+		Size = Vector3.new(8, 1, bridgeLength),
+		CFrame = CFrame.lookAt(mid, Vector3.new(0, h - 0.5, 0)),
+		Color = BRIDGE,
+		Material = Enum.Material.SmoothPlastic,
+	})
+
+	-- Sign with the owner's name
+	local signPost = newPart(folder, {
+		Name = "Sign",
+		Size = Vector3.new(0.8, 6, 0.8),
+		CFrame = cf * CFrame.new(SIGN_OFFSET + Vector3.new(5, 3, 0)),
+		Color = FENCE,
+	})
+	local signLabel = billboard(signPost, "Free ranch", Color3.fromRGB(255, 255, 255), 5, 16)
+
+	-- Pens
+	local pens = {}
+	for penIndex, offset in PEN_OFFSETS do
+		local penCf = cf * CFrame.new(offset)
+		local floor = newPart(folder, {
+			Name = "Pen" .. penIndex,
+			Size = Vector3.new(PEN_SIZE, 0.4, PEN_SIZE),
+			CFrame = penCf * CFrame.new(0, 0.2, 0),
+			Color = Color3.fromRGB(235, 245, 255),
+		})
+		local half = PEN_SIZE / 2
+		local rails = {}
+		for _, railCf in {
+			CFrame.new(0, 1.5, -half), CFrame.new(0, 1.5, half),
+			CFrame.new(-half, 1.5, 0) * CFrame.Angles(0, math.rad(90), 0),
+			CFrame.new(half, 1.5, 0) * CFrame.Angles(0, math.rad(90), 0),
+		} do
+			table.insert(rails, newPart(folder, {
+				Size = Vector3.new(PEN_SIZE, 0.5, 0.5),
+				CFrame = penCf * railCf,
+				Color = FENCE,
+				CanCollide = false,
+			}))
+		end
+		for _, corner in { Vector3.new(-half, 0, -half), Vector3.new(half, 0, -half), Vector3.new(-half, 0, half), Vector3.new(half, 0, half) } do
+			table.insert(rails, newPart(folder, {
+				Size = Vector3.new(0.8, 2.6, 0.8),
+				CFrame = penCf * CFrame.new(corner + Vector3.new(0, 1.3, 0)),
+				Color = FENCE,
+				CanCollide = false,
+			}))
+		end
+		local label = billboard(floor, "", Color3.fromRGB(255, 255, 255), 9, 12)
+		pens[penIndex] = { floor = floor, rails = rails, label = label, cframe = penCf }
+	end
+
+	-- Drizzle tank (collect coins here)
+	local tankCf = cf * CFrame.new(TANK_OFFSET)
+	local tank = uprightCylinder(folder, tankCf * CFrame.new(0, 3.5, 0), 7, 6, {
+		Name = "DrizzleTank",
+		Color = Color3.fromRGB(110, 185, 255),
+		Material = Enum.Material.Glass,
+		Transparency = 0.25,
+	})
+	uprightCylinder(folder, tankCf * CFrame.new(0, 7.3, 0), 0.6, 6.6, { Color = FENCE })
+	tank:SetAttribute("Plot", index)
+	CollectionService:AddTag(tank, "DrizzleTank")
+	local tankLabel = billboard(tank, "", Color3.fromRGB(255, 255, 255), 6, 10)
+	local tankPrompt = prompt(tank, "Collect", "Drizzle Tank")
+
+	local cloudsFolder = Instance.new("Folder")
+	cloudsFolder.Name = "PenClouds"
+	cloudsFolder.Parent = folder
+	local wildFolder = Instance.new("Folder")
+	wildFolder.Name = "WildClouds"
+	wildFolder.Parent = folder
+
+	plots[index] = {
+		index = index,
+		cframe = cf,
+		owner = nil,
+		folder = folder,
+		cloudsFolder = cloudsFolder,
+		wildFolder = wildFolder,
+		pens = pens,
+		tankLabel = tankLabel,
+		tankPrompt = tankPrompt,
+		signLabel = signLabel,
+	}
+end
+
+-- Public API ----------------------------------------------------------------
+
+function World.init()
+	if Config.RemoveBaseplate then
+		local baseplate = Workspace:FindFirstChild("Baseplate")
+		if baseplate then
+			baseplate:Destroy()
+		end
+	end
+
+	Lighting.ClockTime = 14.5
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		local atmosphere = Instance.new("Atmosphere")
+		atmosphere.Density = 0.3
+		atmosphere.Color = Color3.fromRGB(200, 225, 255)
+		atmosphere.Decay = Color3.fromRGB(150, 190, 255)
+		atmosphere.Parent = Lighting
+	end
+
+	islandsFolder = Instance.new("Folder")
+	islandsFolder.Name = "Islands"
+	islandsFolder.Parent = Workspace
+
+	local shopPrompt = buildHub()
+	for i = 1, Config.Plots.Count do
+		buildIsland(i)
+		World.renderPens(i, nil)
+	end
+	return shopPrompt
+end
+
+function World.getPlot(index: number)
+	return plots[index]
+end
+
+function World.claimPlot(player: Player): number?
+	for i = 1, Config.Plots.Count do
+		local plot = plots[i]
+		if not plot.owner then
+			plot.owner = player
+			plot.signLabel.Text = player.DisplayName .. "'s Ranch"
+			return i
+		end
+	end
+	return nil
+end
+
+function World.releasePlot(index: number)
+	local plot = plots[index]
+	if not plot then
+		return
+	end
+	plot.owner = nil
+	plot.signLabel.Text = "Free ranch"
+	plot.tankLabel.Text = ""
+	plot.cloudsFolder:ClearAllChildren()
+	plot.wildFolder:ClearAllChildren()
+	World.renderPens(index, nil)
+end
+
+function World.spawnCFrame(index: number): CFrame
+	local cf = plots[index].cframe
+	-- Stand near the bridge, facing the pens.
+	return cf * CFrame.new(SPAWN_OFFSET + Vector3.new(0, 4, 0)) * CFrame.Angles(0, math.pi, 0)
+end
+
+function World.setTank(index: number, pending: number)
+	plots[index].tankLabel.Text = "Drizzle: " .. Util.formatNumber(pending)
+end
+
+--[[
+	Redraws the pens and the clouds inside them.
+	penInfo is nil for an empty plot, or a list of
+	{ unlocked, capacity, count, unlockCost?, passOnly? } for pens 1-4.
+]]
+function World.renderPens(index: number, penInfo, clouds)
+	local plot = plots[index]
+	for penIndex, pen in plot.pens do
+		local info = penInfo and penInfo[penIndex]
+		local unlocked = info ~= nil and info.unlocked
+		pen.floor.Transparency = if unlocked then 0 else 0.6
+		for _, rail in pen.rails do
+			rail.Transparency = if unlocked then 0 else 0.7
+		end
+		if not info then
+			pen.label.Text = ""
+		elseif unlocked then
+			pen.label.Text = ("Pen %d  (%d/%d)"):format(penIndex, info.count, info.capacity)
+		elseif info.passOnly then
+			pen.label.Text = "Pen 4  (Extra Pen pass)"
+		else
+			pen.label.Text = ("Pen %d  (locked: %s coins)"):format(penIndex, Util.formatNumber(info.unlockCost or 0))
+		end
+	end
+
+	plot.cloudsFolder:ClearAllChildren()
+	if not clouds then
+		return
+	end
+
+	-- Group penned clouds by pen, in a stable order.
+	local byPen = {}
+	for _, cloud in clouds do
+		if cloud.pen then
+			byPen[cloud.pen] = byPen[cloud.pen] or {}
+			table.insert(byPen[cloud.pen], cloud)
+		end
+	end
+	local lookAt = (plot.cframe * CFrame.new(SPAWN_OFFSET)).Position
+	for penIndex, list in byPen do
+		local pen = plot.pens[penIndex]
+		if pen then
+			table.sort(list, function(a, b)
+				return (tonumber(string.sub(a.id, 2)) or 0) < (tonumber(string.sub(b.id, 2)) or 0)
+			end)
+			for slot, cloud in list do
+				local offset = SLOT_OFFSETS[slot]
+				if offset and Config.CloudTypes[cloud.type] then
+					local pos = (pen.cframe * CFrame.new(offset + Vector3.new(0, 4, 0))).Position
+					local model = World.buildCloud(cloud.type, cloud.level, cloud.mutation)
+					model:PivotTo(CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z)))
+					model.Parent = plot.cloudsFolder
+				end
+			end
+		end
+	end
+end
+
+-- Wild clouds -----------------------------------------------------------------
+
+function World.wildCount(index: number): number
+	return #plots[index].wildFolder:GetChildren()
+end
+
+function World.wildModels(index: number)
+	return plots[index].wildFolder:GetChildren()
+end
+
+-- Spawns a catchable baby cloud over the island.
+-- position is optional; onCatch(player, model) runs when someone uses the prompt.
+function World.spawnWild(index: number, typeName: string, onCatch, position: Vector3?, tutorialUserId: number?)
+	local plot = plots[index]
+	if not position then
+		local rng = Random.new()
+		local a = rng:NextNumber() * math.pi * 2
+		local dist = rng:NextNumber(6, Config.Plots.IslandRadius - 8)
+		position = (plot.cframe * CFrame.new(math.cos(a) * dist, rng:NextNumber(4, 6), math.sin(a) * dist)).Position
+	end
+
+	local model = World.buildCloud(typeName, 1, nil)
+	model:ScaleTo(0.7) -- babies are small
+	local spawnPos = (plot.cframe * CFrame.new(SPAWN_OFFSET)).Position
+	model:PivotTo(CFrame.lookAt(position, Vector3.new(spawnPos.X, position.Y, spawnPos.Z)))
+	model:SetAttribute("Plot", index)
+	model:SetAttribute("CloudType", typeName)
+	model:SetAttribute("ExpiresAt", os.time() + Config.Wild.LifetimeSeconds)
+	if tutorialUserId then
+		model:SetAttribute("TutorialFor", tutorialUserId)
+	end
+	CollectionService:AddTag(model, "WildCloud")
+
+	local rarity = Config.CloudTypes[typeName].rarity
+	local catchPrompt = prompt(model.PrimaryPart, "Catch", "Baby " .. typeName .. " (" .. rarity .. ")")
+	catchPrompt.Triggered:Connect(function(player)
+		onCatch(player, model)
+	end)
+
+	model.Parent = plot.wildFolder
+	return model
+end
+
+function World.tutorialCloudPosition(index: number): Vector3
+	return (plots[index].cframe * CFrame.new(SPAWN_OFFSET + Vector3.new(0, 4, 10))).Position
+end
+
+return World
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX15"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX14"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX11"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[--[[
+	Cloud Ranch client: the on-screen interface.
+	  Top:    coins, income, Collect button, storm timer, tutorial hint
+	  Bottom: Clouds, Shop, Pens, Store, Home
+	  Middle: the panel for whichever button you pressed
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Util = require(Shared:WaitForChild("Util"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local GameState = ReplicatedStorage:WaitForChild("GameState")
+
+local Gui = require(script.Gui)
+local Effects = require(script.Effects)
+local C = Gui.Colors
+
+local state = nil -- latest full state from the server
+local currentPanel = nil -- "Clouds" | "Shop" | "Pens" | "Store" | "Gift"
+local giftCloudId = nil
+
+-- Screen ----------------------------------------------------------------------
+
+local screen = Gui.new("ScreenGui", {
+	Name = "CloudRanchUI",
+	ResetOnSpawn = false,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+	Parent = player:WaitForChild("PlayerGui"),
+})
+
+local function topStrip(y: number, height: number, name: string)
+	return Gui.new("Frame", {
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, y),
+		Size = UDim2.new(0.94, 0, 0, height),
+		BackgroundTransparency = 1,
+		Parent = screen,
+	}, {
+		Gui.new("UISizeConstraint", { MaxSize = Vector2.new(560, height) }),
+	})
+end
+
+-- Top bar: coins, income and Collect.
+local topBar = topStrip(6, 52, "TopBar")
+Gui.new("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	Padding = UDim.new(0, 6),
+	Parent = topBar,
+})
+local function pill(width: number, color: Color3)
+	return Gui.new("Frame", {
+		Size = UDim2.new(width, -4, 1, 0),
+		BackgroundColor3 = color,
+		Parent = topBar,
+	}, { Gui.corner(14), Gui.stroke(Color3.fromRGB(255, 255, 255), 2), Gui.padding(6) })
+end
+local coinsLabel = Gui.label("0 coins", {
+	Size = UDim2.fromScale(1, 1),
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	TextXAlignment = Enum.TextXAlignment.Center,
+	Parent = pill(0.36, C.Gold),
+})
+local rateLabel = Gui.label("0/s", {
+	Size = UDim2.fromScale(1, 1),
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	TextXAlignment = Enum.TextXAlignment.Center,
+	Parent = pill(0.3, C.Blue),
+})
+local collectButton = Gui.button("Collect", C.Green, {
+	Size = UDim2.new(0.34, -4, 1, 0),
+	Parent = topBar,
+})
+Gui.stroke(Color3.fromRGB(255, 255, 255), 2).Parent = collectButton
+
+-- Storm timer.
+local weatherBar = topStrip(64, 30, "WeatherBar")
+local weatherLabel = Gui.label("", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 0.25,
+	BackgroundColor3 = C.Dark,
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	TextXAlignment = Enum.TextXAlignment.Center,
+	Parent = weatherBar,
+})
+Gui.corner(10).Parent = weatherLabel
+Gui.padding(4).Parent = weatherLabel
+
+-- Tutorial hint.
+local tutorialBar = topStrip(100, 56, "TutorialBar")
+local tutorialFrame = Gui.new("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = C.Pink,
+	Visible = false,
+	Parent = tutorialBar,
+}, { Gui.corner(12), Gui.stroke(Color3.fromRGB(255, 255, 255), 2), Gui.padding(6) })
+local tutorialLabel = Gui.label("", {
+	Size = UDim2.new(1, -90, 1, 0),
+	TextColor3 = Color3.fromRGB(255, 255, 255),
+	Parent = tutorialFrame,
+})
+local tutorialButton = Gui.button("Got it", C.Green, {
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, 0, 0.5, 0),
+	Size = UDim2.new(0, 84, 1, 0),
+	Visible = false,
+	Parent = tutorialFrame,
+})
+
+-- Bottom menu.
+local menu = Gui.new("Frame", {
+	Name = "Menu",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -10),
+	Size = UDim2.new(0.96, 0, 0, 56),
+	BackgroundTransparency = 1,
+	Parent = screen,
+}, {
+	Gui.new("UISizeConstraint", { MaxSize = Vector2.new(620, 56) }),
+	Gui.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 6),
+	}),
+})
+local menuButtons = {}
+for _, entry in {
+	{ "Clouds", C.Blue },
+	{ "Shop", C.Pink },
+	{ "Pens", C.Green },
+	{ "Store", C.Gold },
+	{ "Home", C.Dark },
+} do
+	local button = Gui.button(entry[1], entry[2], { Size = UDim2.new(0.2, -5, 1, 0), Parent = menu })
+	Gui.stroke(Color3.fromRGB(255, 255, 255), 2).Parent = button
+	menuButtons[entry[1]] = button
+end
+
+-- Panel (the window in the middle).
+local panel = Gui.new("Frame", {
+	Name = "Panel",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0.5, 0, 0.5, 20),
+	Size = UDim2.new(0.94, 0, 0.6, 0),
+	BackgroundColor3 = C.Panel,
+	Visible = false,
+	Parent = screen,
+}, {
+	Gui.corner(16),
+	Gui.stroke(C.Dark, 3),
+	Gui.padding(10),
+	Gui.new("UISizeConstraint", { MaxSize = Vector2.new(580, 520) }),
+})
+local panelTitle = Gui.label("", {
+	Size = UDim2.new(1, -50, 0, 34),
+	Parent = panel,
+})
+local panelSubtitle = Gui.label("", {
+	Position = UDim2.new(0, 0, 0, 36),
+	Size = UDim2.new(1, -50, 0, 22),
+	TextColor3 = C.SubText,
+	Parent = panel,
+})
+local closeButton = Gui.button("X", C.Red, {
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, 0, 0, 0),
+	Size = UDim2.new(0, 40, 0, 40),
+	Parent = panel,
+})
+local body = Gui.new("ScrollingFrame", {
+	Position = UDim2.new(0, 0, 0, 64),
+	Size = UDim2.new(1, 0, 1, -64),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	CanvasSize = UDim2.new(0, 0, 0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollBarThickness = 6,
+	Parent = panel,
+}, {
+	Gui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+
+-- Toasts (little messages that fade away).
+local toastArea = Gui.new("Frame", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -76),
+	Size = UDim2.new(0.9, 0, 0, 220),
+	BackgroundTransparency = 1,
+	Parent = screen,
+}, {
+	Gui.new("UISizeConstraint", { MaxSize = Vector2.new(480, 220) }),
+	Gui.new("UIListLayout", {
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		Padding = UDim.new(0, 4),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+local toastCount = 0
+
+local function toast(text: string, kind: string?)
+	toastCount += 1
+	local color = if kind == "good" then C.Green elseif kind == "bad" then C.Red else C.Dark
+	local label = Gui.label(text, {
+		Size = UDim2.new(1, 0, 0, 40),
+		BackgroundColor3 = color,
+		BackgroundTransparency = 0.1,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		LayoutOrder = toastCount,
+		Parent = toastArea,
+	})
+	Gui.corner(10).Parent = label
+	Gui.padding(6).Parent = label
+	local children = toastArea:GetChildren()
+	if #children > 6 then
+		for _, child in children do
+			if child:IsA("TextLabel") and child ~= label then
+				child:Destroy()
+				break
+			end
+		end
+	end
+	task.delay(4, function()
+		if label.Parent then
+			local tween = TweenService:Create(label, TweenInfo.new(0.5), { BackgroundTransparency = 1, TextTransparency = 1 })
+			tween:Play()
+			tween.Completed:Wait()
+			label:Destroy()
+		end
+	end)
+end
+
+-- Talking to the server ---------------------------------------------------------
+
+local function act(name: string, arg1: any?, arg2: any?): boolean
+	local ok, success, message = pcall(function()
+		return Remotes.Action:InvokeServer(name, arg1, arg2)
+	end)
+	if not ok then
+		toast("Something went wrong. Try again!", "bad")
+		return false
+	end
+	if message then
+		toast(message, if success then "good" else "bad")
+	end
+	return success == true
+end
+
+local function promptPass(passName: string)
+	local pass = Config.GamePasses[passName]
+	if not pass or pass.id == 0 then
+		toast("Coming soon! (Add the game pass ID in Shared/Config.)", "info")
+		return
+	end
+	MarketplaceService:PromptGamePassPurchase(player, pass.id)
+end
+
+local function promptProduct(productName: string)
+	local product = Config.DevProducts[productName]
+	if not product or product.id == 0 then
+		toast("Coming soon! (Add the product ID in Shared/Config.)", "info")
+		return
+	end
+	MarketplaceService:PromptProductPurchase(player, product.id)
+end
+
+-- Panel rows --------------------------------------------------------------------
+
+local function clearBody()
+	for _, child in body:GetChildren() do
+		if not child:IsA("UIListLayout") then
+			child:Destroy()
+		end
+	end
+end
+
+-- A white row with a colour dot, a title, a line of detail and some buttons.
+-- buttons = { { text, color, onClick, enabled? }, ... }
+local rowCount = 0
+local function addRow(dotColor: Color3?, title: string, detail: string, buttons)
+	rowCount += 1
+	local row = Gui.new("Frame", {
+		Size = UDim2.new(1, -8, 0, 70),
+		BackgroundColor3 = C.Row,
+		LayoutOrder = rowCount,
+		Parent = body,
+	}, { Gui.corner(12), Gui.padding(8) })
+	local textLeft = 0
+	if dotColor then
+		Gui.new("Frame", {
+			Size = UDim2.new(0, 34, 0, 34),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 0, 0.5, 0),
+			BackgroundColor3 = dotColor,
+			Parent = row,
+		}, { Gui.corner(17), Gui.stroke(C.Grey, 1) })
+		textLeft = 42
+	end
+	local buttonCount = buttons and #buttons or 0
+	local buttonsWidth = buttonCount * 74
+	Gui.label(title, {
+		Position = UDim2.new(0, textLeft, 0, 0),
+		Size = UDim2.new(1, -(textLeft + buttonsWidth), 0.55, 0),
+		Parent = row,
+	})
+	Gui.label(detail, {
+		Position = UDim2.new(0, textLeft, 0.55, 0),
+		Size = UDim2.new(1, -(textLeft + buttonsWidth), 0.45, 0),
+		TextColor3 = C.SubText,
+		Parent = row,
+	})
+	for i, spec in buttons or {} do
+		local enabled = spec[4] ~= false
+		local button = Gui.button(spec[1], if enabled then spec[2] else C.Grey, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -(buttonCount - i) * 74, 0.5, 0),
+			Size = UDim2.new(0, 70, 0, 44),
+			AutoButtonColor = enabled,
+			Parent = row,
+		})
+		button.Activated:Connect(function()
+			if enabled then
+				spec[3]()
+			end
+		end)
+	end
+	return row
+end
+
+local function addNote(text: string)
+	rowCount += 1
+	Gui.label(text, {
+		Size = UDim2.new(1, -8, 0, 40),
+		TextColor3 = C.SubText,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		LayoutOrder = rowCount,
+		Parent = body,
+	})
+end
+
+-- Panels --------------------------------------------------------------------------
+
+local renderPanel -- defined below
+
+local function hasTwin(cloud): boolean
+	for _, other in state.clouds do
+		if other.id ~= cloud.id and other.type == cloud.type and other.level == cloud.level then
+			return true
+		end
+	end
+	return false
+end
+
+local function renderClouds()
+	panelTitle.Text = "Your Clouds"
+	local penned = 0
+	for _, cloud in state.clouds do
+		if cloud.pen then
+			penned += 1
+		end
+	end
+	panelSubtitle.Text = ("%d in pens · storage %d/%d · Storm Charms: %d"):format(
+		penned, state.storageCount, state.storageLimit, state.stormCharms)
+
+	local list = table.clone(state.clouds)
+	table.sort(list, function(a, b)
+		if (a.pen ~= nil) ~= (b.pen ~= nil) then
+			return a.pen ~= nil
+		end
+		local ia, ib = Util.cloudIncome(a), Util.cloudIncome(b)
+		if ia ~= ib then
+			return ia > ib
+		end
+		return a.id < b.id
+	end)
+
+	if #list == 0 then
+		addNote("No clouds yet! Catch the baby clouds floating over your island.")
+	end
+	for _, cloud in list do
+		local info = Config.CloudTypes[cloud.type]
+		local rarity = info.rarity
+		local where = if cloud.pen then "Pen " .. cloud.pen else "Storage"
+		local detail = ("%s · %s/s · %s"):format(rarity, Util.formatNumber(Util.cloudIncome(cloud)), where)
+		addRow(Config.Rarities[rarity].color, Util.cloudName(cloud), detail, {
+			{ if cloud.pen then "Store" else "Pen", C.Blue, function()
+				act("TogglePen", cloud.id)
+			end },
+			{ "Merge", C.Pink, function()
+				act("Merge", cloud.id)
+			end, hasTwin(cloud) and cloud.level < Config.MaxLevel },
+			{ "Gift", C.Gold, function()
+				giftCloudId = cloud.id
+				currentPanel = "Gift"
+				renderPanel()
+			end, #Players:GetPlayers() > 1 },
+			{ "Sell", C.Red, function()
+				act("Sell", cloud.id)
+			end },
+		})
+	end
+	addNote("Merge two of the same cloud and level to level it up. Clouds in pens can mutate in storms!")
+end
+
+local function renderShop()
+	panelTitle.Text = "Sky Shop"
+	local shop = state.shop
+	if #shop.offers == 0 then
+		addNote("Nothing in stock. Check back after the restock!")
+	end
+	for _, offer in shop.offers do
+		local egg = Config.Eggs[offer.egg]
+		local title = ("%s · %s coins"):format(egg.displayName, Util.formatNumber(egg.price))
+		local detail = ("%d/%d left · %s"):format(offer.left, offer.stock, Util.oddsText(egg.odds))
+		local canBuy = offer.left > 0 and state.coins >= egg.price
+		addRow(C.Gold, title, detail, {
+			{ "Buy", C.Green, function()
+				act("BuyEgg", offer.egg)
+			end, canBuy },
+		})
+	end
+	addNote("Rare eggs don't show up every restock. Odds are shown for every egg.")
+end
+
+local function renderPens()
+	panelTitle.Text = "Pens"
+	panelSubtitle.Text = "Clouds earn drizzle only while they're in a pen."
+	for _, pen in state.pens do
+		if pen.unlocked then
+			local buttons = {}
+			if pen.upgradeCost then
+				table.insert(buttons, { "Upgrade", C.Green, function()
+					act("UpgradePen", pen.index)
+				end, state.coins >= pen.upgradeCost })
+			end
+			local detail = if pen.upgradeCost
+				then ("Holds %d · upgrade to %d for %s coins"):format(pen.capacity, Config.PenCapacities[pen.level + 1], Util.formatNumber(pen.upgradeCost))
+				else ("Holds %d · fully upgraded"):format(pen.capacity)
+			addRow(C.Green, ("Pen %d  (%d/%d)"):format(pen.index, pen.count, pen.capacity), detail, buttons)
+		elseif pen.passOnly then
+			addRow(C.Grey, "Pen 4", "Comes with the Extra Pen game pass", {
+				{ "Get", C.Gold, function()
+					promptPass("ExtraPen")
+				end },
+			})
+		else
+			local isNext = pen.index == (function()
+				for _, p in state.pens do
+					if not p.unlocked and not p.passOnly then
+						return p.index
+					end
+				end
+				return -1
+			end)()
+			addRow(C.Grey, "Pen " .. pen.index .. " (locked)", "Unlock for " .. Util.formatNumber(pen.unlockCost) .. " coins", {
+				{ "Unlock", C.Green, function()
+					act("UnlockPen", pen.index)
+				end, isNext and state.coins >= pen.unlockCost },
+			})
+		end
+	end
+end
+
+local function renderStore()
+	panelTitle.Text = "Store"
+	panelSubtitle.Text = "Every cloud can be earned for free. These just speed things up!"
+	for _, passName in Config.PassOrder do
+		local pass = Config.GamePasses[passName]
+		local owned = state.passes[passName]
+		addRow(C.Gold, pass.displayName, pass.description, {
+			{ if owned then "Owned" else "Buy", C.Green, function()
+				promptPass(passName)
+			end, not owned },
+		})
+	end
+	local charm = Config.DevProducts.StormCharm
+	addRow(C.Pink, charm.displayName .. " (you have " .. state.stormCharms .. ")", charm.description, {
+		{ "Buy", C.Green, function()
+			promptProduct("StormCharm")
+		end },
+	})
+end
+
+local function renderGift()
+	panelTitle.Text = "Gift a cloud"
+	local cloud = nil
+	for _, c in state.clouds do
+		if c.id == giftCloudId then
+			cloud = c
+		end
+	end
+	if not cloud then
+		currentPanel = "Clouds"
+		renderPanel()
+		return
+	end
+	panelSubtitle.Text = "Who gets your " .. Util.cloudName(cloud) .. "?"
+	local anyone = false
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			anyone = true
+			addRow(nil, other.DisplayName, "@" .. other.Name, {
+				{ "Send", C.Gold, function()
+					if act("Gift", cloud.id, other.UserId) then
+						currentPanel = "Clouds"
+						renderPanel()
+					end
+				end },
+			})
+		end
+	end
+	if not anyone then
+		addNote("Nobody else is here yet. Invite a friend!")
+	end
+	addRow(nil, "Back", "Return to your clouds", {
+		{ "Back", C.Blue, function()
+			currentPanel = "Clouds"
+			renderPanel()
+		end },
+	})
+end
+
+function renderPanel()
+	if not currentPanel or not state then
+		panel.Visible = false
+		return
+	end
+	panel.Visible = true
+	panelSubtitle.Text = ""
+	clearBody()
+	rowCount = 0
+	if currentPanel == "Clouds" then
+		renderClouds()
+	elseif currentPanel == "Shop" then
+		renderShop()
+	elseif currentPanel == "Pens" then
+		renderPens()
+	elseif currentPanel == "Store" then
+		renderStore()
+	elseif currentPanel == "Gift" then
+		renderGift()
+	end
+end
+
+local function openPanel(name: string?)
+	if currentPanel == name then
+		currentPanel = nil
+	else
+		currentPanel = name
+	end
+	renderPanel()
+end
+
+-- Top bar and tutorial ---------------------------------------------------------
+
+local function updateStats(coins: number, pending: number, rate: number)
+	coinsLabel.Text = Util.formatNumber(coins) .. " coins"
+	rateLabel.Text = "+" .. Util.formatNumber(rate) .. "/s"
+	if state and state.passes and state.passes.AutoCollect then
+		collectButton.Text = "Auto"
+	else
+		collectButton.Text = "Collect " .. Util.formatNumber(math.floor(pending))
+	end
+end
+
+local TUTORIAL_TEXT = {
+	[1] = "Walk to the glowing baby cloud and press Catch!",
+	[2] = "Your cloud is making drizzle! Tap Collect (or visit your Drizzle Tank).",
+	[3] = "Storms can mutate penned clouds into rare forms. Merge twins to level up!",
+}
+
+local function updateTutorial()
+	local step = state and state.tutorialStep or 0
+	local text = TUTORIAL_TEXT[step]
+	tutorialFrame.Visible = text ~= nil
+	tutorialLabel.Text = text or ""
+	tutorialButton.Visible = step == 3
+	tutorialLabel.Size = if step == 3 then UDim2.new(1, -90, 1, 0) else UDim2.new(1, 0, 1, 0)
+	Effects.setTutorial(step, state and state.plotIndex)
+end
+
+-- Wiring ------------------------------------------------------------------------
+
+collectButton.Activated:Connect(function()
+	act("Collect")
+end)
+tutorialButton.Activated:Connect(function()
+	act("TutorialNext")
+	if state then
+		state.tutorialStep = 0
+		updateTutorial()
+	end
+end)
+closeButton.Activated:Connect(function()
+	openPanel(nil)
+end)
+for name, button in menuButtons do
+	button.Activated:Connect(function()
+		if name == "Home" then
+			act("GoHome")
+		else
+			openPanel(name)
+		end
+	end)
+end
+
+Remotes.State.OnClientEvent:Connect(function(newState)
+	state = newState
+	updateStats(state.coins, state.pending, state.rate)
+	updateTutorial()
+	if currentPanel then
+		renderPanel()
+	end
+end)
+
+Remotes.Stats.OnClientEvent:Connect(function(stats)
+	if state then
+		state.coins = stats.coins
+		state.pending = stats.pending
+		state.rate = stats.rate
+	end
+	updateStats(stats.coins, stats.pending, stats.rate)
+end)
+
+Remotes.Toast.OnClientEvent:Connect(toast)
+
+Remotes.OpenPanel.OnClientEvent:Connect(function(name)
+	currentPanel = name
+	renderPanel()
+end)
+
+-- Weather ------------------------------------------------------------------------
+
+local function onWeatherChanged()
+	local name = GameState:GetAttribute("Weather") or ""
+	Effects.setWeather(name)
+	local info = Config.Weather.Types[name]
+	if info then
+		toast(("A %s is rolling in! Penned clouds may turn %s."):format(info.displayName, info.mutation), "good")
+	end
+end
+GameState:GetAttributeChangedSignal("Weather"):Connect(onWeatherChanged)
+onWeatherChanged()
+
+-- Timers (storm countdown and shop restock) update a few times a second.
+local timerElapsed = 0
+RunService.Heartbeat:Connect(function(dt)
+	timerElapsed += dt
+	if timerElapsed < 0.25 then
+		return
+	end
+	timerElapsed = 0
+	local now = Workspace:GetServerTimeNow()
+	local weather = GameState:GetAttribute("Weather") or ""
+	local info = Config.Weather.Types[weather]
+	if info then
+		local left = (GameState:GetAttribute("WeatherEndsAt") or now) - now
+		weatherLabel.Text = ("%s! %s left · penned clouds may turn %s"):format(info.displayName, Util.formatTime(left), info.mutation)
+		weatherLabel.BackgroundColor3 = C.Pink
+	else
+		local nextAt = GameState:GetAttribute("NextWeatherAt")
+		weatherLabel.Text = if nextAt then "Next storm in " .. Util.formatTime(nextAt - now) else "Clear skies"
+		weatherLabel.BackgroundColor3 = C.Dark
+	end
+	if currentPanel == "Shop" and state then
+		panelSubtitle.Text = "Restocks in " .. Util.formatTime(state.shop.endsAt - now)
+	end
+end)
+
+Effects.init()
+act("Sync")
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--[[
+	Effects: visuals that only run on the player's device.
+	  - clouds gently bob and sway
+	  - Rainbow clouds cycle colours
+	  - storms change the sky and drop snow, rain or sparkles
+	  - a glowing beam points the way during the tutorial
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local CollectionService = game:GetService("CollectionService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+
+local Effects = {}
+
+-- Bobbing clouds ------------------------------------------------------------
+
+local bobbing = {} -- [model] = { base = CFrame, phase = number }
+
+local function track(model: Instance)
+	if model:IsA("Model") then
+		bobbing[model] = { base = model:GetPivot(), phase = math.random() * math.pi * 2 }
+	end
+end
+
+-- Weather visuals -------------------------------------------------------------
+
+local colorCorrection = Instance.new("ColorCorrectionEffect")
+colorCorrection.Name = "StormColor"
+colorCorrection.Parent = Lighting
+
+local emitterPart = Instance.new("Part")
+emitterPart.Name = "WeatherEmitter"
+emitterPart.Anchored = true
+emitterPart.CanCollide = false
+emitterPart.CanQuery = false
+emitterPart.CanTouch = false
+emitterPart.Transparency = 1
+emitterPart.Size = Vector3.new(90, 1, 90)
+emitterPart.Parent = Workspace
+
+local emitter = Instance.new("ParticleEmitter")
+emitter.Enabled = false
+emitter.EmissionDirection = Enum.NormalId.Bottom
+emitter.LightEmission = 0.4
+emitter.Parent = emitterPart
+
+local currentWeather = ""
+
+local function tweenColor(props)
+	TweenService:Create(colorCorrection, TweenInfo.new(2), props):Play()
+end
+
+function Effects.setWeather(name: string)
+	currentWeather = name
+	if name == "Snowstorm" then
+		emitter.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
+		emitter.Size = NumberSequence.new(0.35)
+		emitter.Speed = NumberRange.new(8, 12)
+		emitter.Lifetime = NumberRange.new(4, 5)
+		emitter.Rate = 250
+		emitter.SpreadAngle = Vector2.new(20, 20)
+		emitter.Enabled = true
+		tweenColor({ TintColor = Color3.fromRGB(215, 235, 255), Brightness = 0.05, Saturation = -0.2 })
+	elseif name == "Thunderstorm" then
+		emitter.Color = ColorSequence.new(Color3.fromRGB(170, 200, 255))
+		emitter.Size = NumberSequence.new(0.15)
+		emitter.Speed = NumberRange.new(60, 70)
+		emitter.Lifetime = NumberRange.new(0.7, 0.9)
+		emitter.Rate = 500
+		emitter.SpreadAngle = Vector2.new(5, 5)
+		emitter.Enabled = true
+		tweenColor({ TintColor = Color3.fromRGB(170, 175, 200), Brightness = -0.1, Saturation = -0.3 })
+	elseif name == "RainbowStorm" then
+		emitter.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)),
+			ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 220, 80)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 255, 140)),
+			ColorSequenceKeypoint.new(0.75, Color3.fromRGB(90, 160, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 110, 255)),
+		})
+		emitter.Size = NumberSequence.new(0.5)
+		emitter.Speed = NumberRange.new(5, 9)
+		emitter.Lifetime = NumberRange.new(4, 6)
+		emitter.Rate = 120
+		emitter.SpreadAngle = Vector2.new(40, 40)
+		emitter.Enabled = true
+		tweenColor({ TintColor = Color3.fromRGB(255, 235, 255), Brightness = 0.05, Saturation = 0.4 })
+	else
+		emitter.Enabled = false
+		tweenColor({ TintColor = Color3.fromRGB(255, 255, 255), Brightness = 0, Saturation = 0 })
+	end
+end
+
+-- Lightning flashes during thunderstorms.
+task.spawn(function()
+	while true do
+		task.wait(math.random(30, 70) / 10)
+		if currentWeather == "Thunderstorm" then
+			local before = colorCorrection.Brightness
+			colorCorrection.Brightness = 0.6
+			task.wait(0.08)
+			colorCorrection.Brightness = before
+		end
+	end
+end)
+
+-- Tutorial beam -------------------------------------------------------------
+
+local tutorialStep = 0
+local plotIndex = nil
+local beam: Beam? = nil
+local targetAttachment: Attachment? = nil
+
+local function clearBeam()
+	if beam then
+		beam:Destroy()
+		beam = nil
+	end
+	if targetAttachment then
+		targetAttachment:Destroy()
+		targetAttachment = nil
+	end
+end
+
+local function findTutorialTarget(): BasePart?
+	if tutorialStep == 1 then
+		for _, model in CollectionService:GetTagged("WildCloud") do
+			if model:GetAttribute("TutorialFor") == player.UserId and model:IsA("Model") then
+				return model.PrimaryPart
+			end
+		end
+	elseif tutorialStep == 2 then
+		for _, tank in CollectionService:GetTagged("DrizzleTank") do
+			if tank:GetAttribute("Plot") == plotIndex and tank:IsA("BasePart") then
+				return tank
+			end
+		end
+	end
+	return nil
+end
+
+local function updateBeam()
+	local target = findTutorialTarget()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not target or not root then
+		clearBeam()
+		return
+	end
+	if beam and targetAttachment and targetAttachment.Parent == target and beam.Parent == root then
+		return
+	end
+	clearBeam()
+	local rootAttachment = root:FindFirstChild("TutorialAttachment") or Instance.new("Attachment")
+	rootAttachment.Name = "TutorialAttachment"
+	rootAttachment.Parent = root
+	targetAttachment = Instance.new("Attachment")
+	targetAttachment.Parent = target
+	local newBeam = Instance.new("Beam")
+	newBeam.Attachment0 = rootAttachment
+	newBeam.Attachment1 = targetAttachment
+	newBeam.Width0 = 0.6
+	newBeam.Width1 = 0.6
+	newBeam.FaceCamera = true
+	newBeam.LightEmission = 1
+	newBeam.Color = ColorSequence.new(Color3.fromRGB(255, 230, 90))
+	newBeam.Transparency = NumberSequence.new(0.2)
+	newBeam.Parent = root
+	beam = newBeam
+end
+
+function Effects.setTutorial(step: number, myPlotIndex: number?)
+	tutorialStep = step
+	plotIndex = myPlotIndex
+end
+
+-- Start ---------------------------------------------------------------------
+
+function Effects.init()
+	for _, model in CollectionService:GetTagged("CloudVisual") do
+		track(model)
+	end
+	CollectionService:GetInstanceAddedSignal("CloudVisual"):Connect(track)
+	CollectionService:GetInstanceRemovedSignal("CloudVisual"):Connect(function(model)
+		bobbing[model] = nil
+	end)
+
+	local beamTimer = 0
+	RunService.RenderStepped:Connect(function(dt)
+		local t = os.clock()
+
+		for model, info in bobbing do
+			if model.Parent then
+				local y = math.sin(t * 2 + info.phase) * 0.5
+				local sway = math.sin(t * 0.8 + info.phase) * 0.15
+				model:PivotTo(info.base * CFrame.new(0, y, 0) * CFrame.Angles(0, sway, 0))
+			else
+				bobbing[model] = nil
+			end
+		end
+
+		for i, part in CollectionService:GetTagged("RainbowPart") do
+			if part:IsA("BasePart") then
+				part.Color = Color3.fromHSV((t * 0.25 + i * 0.07) % 1, 0.45, 1)
+			end
+		end
+
+		local camera = Workspace.CurrentCamera
+		if camera then
+			emitterPart.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 30, 0))
+		end
+
+		beamTimer += dt
+		if beamTimer > 0.25 then
+			beamTimer = 0
+			updateBeam()
+		end
+	end)
+end
+
+return Effects
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">Gui</string><ProtectedString name="Source"><![CDATA[--[[
+	Gui: tiny helpers for building the on-screen interface in code.
+]]
+
+local Gui = {}
+
+Gui.Colors = {
+	Panel = Color3.fromRGB(245, 248, 255),
+	Row = Color3.fromRGB(255, 255, 255),
+	Dark = Color3.fromRGB(45, 55, 95),
+	Text = Color3.fromRGB(40, 45, 70),
+	SubText = Color3.fromRGB(110, 115, 140),
+	Blue = Color3.fromRGB(85, 155, 255),
+	Green = Color3.fromRGB(70, 195, 110),
+	Pink = Color3.fromRGB(255, 125, 175),
+	Gold = Color3.fromRGB(255, 190, 60),
+	Red = Color3.fromRGB(235, 85, 85),
+	Grey = Color3.fromRGB(170, 175, 190),
+}
+
+Gui.Font = Enum.Font.FredokaOne
+
+-- Gui.new("Frame", { Size = ..., Parent = ... }, { children })
+function Gui.new(className: string, props, children)
+	local inst = Instance.new(className)
+	local parent = nil
+	for key, value in props or {} do
+		if key == "Parent" then
+			parent = value
+		else
+			inst[key] = value
+		end
+	end
+	for _, child in children or {} do
+		child.Parent = inst
+	end
+	if parent then
+		inst.Parent = parent
+	end
+	return inst
+end
+
+function Gui.corner(radius: number?)
+	return Gui.new("UICorner", { CornerRadius = UDim.new(0, radius or 12) })
+end
+
+function Gui.stroke(color: Color3?, thickness: number?)
+	return Gui.new("UIStroke", {
+		Color = color or Color3.fromRGB(255, 255, 255),
+		Thickness = thickness or 2,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	})
+end
+
+function Gui.padding(px: number)
+	return Gui.new("UIPadding", {
+		PaddingLeft = UDim.new(0, px),
+		PaddingRight = UDim.new(0, px),
+		PaddingTop = UDim.new(0, px),
+		PaddingBottom = UDim.new(0, px),
+	})
+end
+
+function Gui.label(text: string, props)
+	local label = Gui.new("TextLabel", {
+		BackgroundTransparency = 1,
+		Font = Gui.Font,
+		Text = text,
+		TextColor3 = Gui.Colors.Text,
+		TextScaled = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	for key, value in props or {} do
+		label[key] = value
+	end
+	Gui.new("UITextSizeConstraint", { MaxTextSize = 30, Parent = label })
+	return label
+end
+
+function Gui.button(text: string, color: Color3, props)
+	local button = Gui.new("TextButton", {
+		BackgroundColor3 = color,
+		Font = Gui.Font,
+		Text = text,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextScaled = true,
+		AutoButtonColor = true,
+	}, {
+		Gui.corner(10),
+		Gui.new("UITextSizeConstraint", { MaxTextSize = 24 }),
+		Gui.new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4) }),
+	})
+	for key, value in props or {} do
+		button[key] = value
+	end
+	return button
+end
+
+return Gui
+]]></ProtectedString></Properties></Item></Item></Item></Item></roblox>

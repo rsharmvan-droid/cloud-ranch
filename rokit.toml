@@ -1,0 +1,3 @@
+# Tools this project uses. Run `rokit install` in this folder to get them.
+[tools]
+rojo = "rojo-rbx/rojo@7.4.4"

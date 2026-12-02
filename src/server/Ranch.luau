@@ -1,0 +1,731 @@
+--[[
+	Ranch: the game rules. Catching, pens, income, merging, the Sky Shop,
+	gifting, storms and the tutorial all live here.
+
+	Players' devices never change data directly. They ask the server with
+	Remotes.Action, and every request is checked here first.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Util = require(ReplicatedStorage.Shared.Util)
+local DataService = require(script.Parent.DataService)
+local World = require(script.Parent.World)
+local Monetization = require(script.Parent.Monetization)
+
+local Ranch = {}
+
+local remotes: any
+local plotOf = {} -- plotOf[player] = island index
+local lastAction = {} -- rate limiting
+local lastWildSpawn = {} -- [plotIndex] = os.clock()
+local rng = Random.new()
+
+-- Helpers -------------------------------------------------------------------
+
+local function toast(player: Player, text: string, kind: string?)
+	remotes.Toast:FireClient(player, text, kind or "info")
+end
+
+local function isPenUnlocked(player: Player, data, penIndex: number): boolean
+	if penIndex <= 3 then
+		return penIndex <= data.pensUnlocked
+	end
+	return penIndex == 4 and Monetization.owns(player, "ExtraPen")
+end
+
+local function penCapacity(data, penIndex: number): number
+	local level = data.penLevels[penIndex] or 1
+	return Config.PenCapacities[level] or Config.PenCapacities[1]
+end
+
+local function penCount(data, penIndex: number): number
+	local n = 0
+	for _, cloud in data.clouds do
+		if cloud.pen == penIndex then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function storageCount(data): number
+	local n = 0
+	for _, cloud in data.clouds do
+		if not cloud.pen then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function findFreePen(player: Player, data): number?
+	for penIndex = 1, 4 do
+		if isPenUnlocked(player, data, penIndex) and penCount(data, penIndex) < penCapacity(data, penIndex) then
+			return penIndex
+		end
+	end
+	return nil
+end
+
+local function incomeRate(player: Player, data): number
+	local rate = 0
+	for _, cloud in data.clouds do
+		if cloud.pen then
+			rate += Util.cloudIncome(cloud)
+		end
+	end
+	if Monetization.owns(player, "DoubleDrizzle") then
+		rate *= 2
+	end
+	return rate
+end
+
+-- Adds a cloud, straight into a pen if there's room, else into storage.
+local function addCloud(player: Player, data, typeName: string, level: number?, mutation: string?)
+	local pen = findFreePen(player, data)
+	if not pen and storageCount(data) >= Config.StorageLimit then
+		return nil, "Your pens and storage are full! Merge or sell some clouds first."
+	end
+	local id = "c" .. data.nextCloudId
+	data.nextCloudId += 1
+	local cloud = { id = id, type = typeName, level = level or 1, mutation = mutation, pen = pen }
+	data.clouds[id] = cloud
+	return cloud
+end
+
+local function penInfoList(player: Player, data)
+	local list = {}
+	for penIndex = 1, 4 do
+		local unlocked = isPenUnlocked(player, data, penIndex)
+		local level = data.penLevels[penIndex] or 1
+		local upgradeCost = Config.PenUpgradeCosts[level]
+		table.insert(list, {
+			index = penIndex,
+			unlocked = unlocked,
+			capacity = penCapacity(data, penIndex),
+			count = penCount(data, penIndex),
+			level = level,
+			passOnly = penIndex == 4,
+			unlockCost = Config.PenUnlockCosts[penIndex],
+			upgradeCost = if upgradeCost then upgradeCost * penIndex else nil,
+		})
+	end
+	return list
+end
+
+local function shopSnapshot(data)
+	local restockId = Util.restockId(os.time())
+	if data.shop.id ~= restockId then
+		data.shop.id = restockId
+		data.shop.bought = {}
+	end
+	local offers = {}
+	for _, offer in Util.shopOffers(restockId) do
+		table.insert(offers, {
+			egg = offer.egg,
+			stock = offer.stock,
+			left = math.max(0, offer.stock - (data.shop.bought[offer.egg] or 0)),
+		})
+	end
+	return {
+		restockId = restockId,
+		endsAt = (restockId + 1) * Config.ShopRestockSeconds,
+		offers = offers,
+	}
+end
+
+-- Sends the player everything their screen needs, and redraws their island.
+local function refresh(player: Player)
+	local data = DataService.get(player)
+	local plotIndex = plotOf[player]
+	if not data or not plotIndex then
+		return
+	end
+
+	local clouds = {}
+	for _, cloud in data.clouds do
+		table.insert(clouds, {
+			id = cloud.id,
+			type = cloud.type,
+			level = cloud.level,
+			mutation = cloud.mutation,
+			pen = cloud.pen,
+		})
+	end
+	local pens = penInfoList(player, data)
+	local passes = {}
+	for name in Config.GamePasses do
+		passes[name] = Monetization.owns(player, name)
+	end
+
+	remotes.State:FireClient(player, {
+		coins = data.coins,
+		pending = data.pending,
+		rate = incomeRate(player, data),
+		clouds = clouds,
+		pens = pens,
+		storageCount = storageCount(data),
+		storageLimit = Config.StorageLimit,
+		tutorialStep = data.tutorialStep,
+		stormCharms = data.stormCharms,
+		passes = passes,
+		shop = shopSnapshot(data),
+		plotIndex = plotIndex,
+		canSave = DataService.canSave(player),
+	})
+	World.renderPens(plotIndex, pens, data.clouds)
+end
+
+local function collect(player: Player, data)
+	if data.pending < 1 then
+		return false, "Your Drizzle Tank is empty. Clouds in pens fill it over time."
+	end
+	local amount = math.floor(data.pending)
+	data.coins += amount
+	data.pending -= amount
+	if data.tutorialStep == 2 then
+		data.tutorialStep = 3
+	end
+	return true, "+" .. Util.formatNumber(amount) .. " coins!"
+end
+
+-- Catching wild clouds --------------------------------------------------------
+
+local function onCatch(player: Player, model: Model)
+	if not model.Parent or model:GetAttribute("Caught") then
+		return
+	end
+	if model:GetAttribute("Plot") ~= plotOf[player] then
+		toast(player, "That cloud belongs to another ranch!", "bad")
+		return
+	end
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	local typeName = model:GetAttribute("CloudType")
+	local cloud, err = addCloud(player, data, typeName, 1, nil)
+	if not cloud then
+		toast(player, err, "bad")
+		return
+	end
+	model:SetAttribute("Caught", true)
+	model:Destroy()
+	data.stats.caught += 1
+	if data.tutorialStep == 1 then
+		data.tutorialStep = 2
+	end
+	local rarity = Config.CloudTypes[typeName].rarity
+	local where = if cloud.pen then ("It's in Pen %d."):format(cloud.pen) else "Your pens are full, so it went to storage."
+	toast(player, ("Caught a %s %s! %s"):format(rarity, typeName, where), "good")
+	refresh(player)
+end
+
+local function spawnWildFor(player: Player)
+	local plotIndex = plotOf[player]
+	if not plotIndex then
+		return
+	end
+	local typeName = Util.rollCloudType(rng, Util.wildRarityWeights())
+	World.spawnWild(plotIndex, typeName, onCatch)
+	local rarity = Config.CloudTypes[typeName].rarity
+	if rarity == "Rare" or rarity == "Legendary" then
+		toast(player, ("A %s %s is drifting over your island!"):format(rarity, typeName), "good")
+	end
+end
+
+-- Actions players can request ------------------------------------------------
+
+local Actions = {}
+
+function Actions.Collect(player, data)
+	return collect(player, data)
+end
+
+-- Moves a cloud between a pen and storage.
+function Actions.TogglePen(player, data, cloudId)
+	local cloud = data.clouds[cloudId]
+	if not cloud then
+		return false, "Cloud not found."
+	end
+	if cloud.pen then
+		if storageCount(data) >= Config.StorageLimit then
+			return false, "Storage is full."
+		end
+		cloud.pen = nil
+		return true, Util.cloudName(cloud) .. " moved to storage."
+	end
+	local pen = findFreePen(player, data)
+	if not pen then
+		return false, "All your pens are full. Unlock or upgrade a pen!"
+	end
+	cloud.pen = pen
+	return true, Util.cloudName(cloud) .. " moved to Pen " .. pen .. "."
+end
+
+-- Merges a cloud with an identical one (same type and level).
+function Actions.Merge(player, data, cloudId)
+	local cloud = data.clouds[cloudId]
+	if not cloud then
+		return false, "Cloud not found."
+	end
+	if cloud.level >= Config.MaxLevel then
+		return false, "This cloud is already max level!"
+	end
+	-- Prefer using up a twin from storage so pens stay full.
+	local twin = nil
+	for id, other in data.clouds do
+		if id ~= cloudId and other.type == cloud.type and other.level == cloud.level then
+			if not twin or (twin.pen and not other.pen) then
+				twin = other
+			end
+		end
+	end
+	if not twin then
+		return false, ("You need another %s Lv%d to merge."):format(cloud.type, cloud.level)
+	end
+	-- Keep the better mutation of the two.
+	if Util.mutationMultiplier(twin.mutation) > Util.mutationMultiplier(cloud.mutation) then
+		cloud.mutation = twin.mutation
+	end
+	if not cloud.pen and twin.pen then
+		cloud.pen = twin.pen -- take over the twin's pen spot
+	end
+	data.clouds[twin.id] = nil
+	cloud.level += 1
+	data.stats.merges += 1
+	return true, ("Merged! %s is now level %d."):format(cloud.type, cloud.level)
+end
+
+function Actions.Sell(player, data, cloudId)
+	local cloud = data.clouds[cloudId]
+	if not cloud then
+		return false, "Cloud not found."
+	end
+	local value = Util.sellValue(cloud)
+	data.clouds[cloudId] = nil
+	data.coins += value
+	return true, ("Sold %s for %s coins."):format(Util.cloudName(cloud), Util.formatNumber(value))
+end
+
+function Actions.BuyEgg(player, data, eggName)
+	local egg = Config.Eggs[eggName]
+	if not egg then
+		return false, "That egg doesn't exist."
+	end
+	local snapshot = shopSnapshot(data)
+	local offer = nil
+	for _, o in snapshot.offers do
+		if o.egg == eggName then
+			offer = o
+		end
+	end
+	if not offer then
+		return false, "That egg isn't in stock right now."
+	end
+	if offer.left <= 0 then
+		return false, "Sold out! The Sky Shop restocks soon."
+	end
+	if data.coins < egg.price then
+		return false, "Not enough coins."
+	end
+	if not findFreePen(player, data) and storageCount(data) >= Config.StorageLimit then
+		return false, "Your pens and storage are full!"
+	end
+	data.coins -= egg.price
+	data.shop.bought[eggName] = (data.shop.bought[eggName] or 0) + 1
+	local typeName = Util.rollCloudType(rng, egg.odds)
+	local cloud = addCloud(player, data, typeName, 1, nil)
+	data.stats.hatched += 1
+	local rarity = Config.CloudTypes[typeName].rarity
+	return true, ("The %s hatched a %s %s!"):format(egg.displayName, rarity, cloud and cloud.type or typeName)
+end
+
+function Actions.UnlockPen(player, data, penIndex)
+	if type(penIndex) ~= "number" then
+		return false, "Bad pen."
+	end
+	if penIndex ~= data.pensUnlocked + 1 or penIndex > 3 then
+		return false, "Unlock the pens in order."
+	end
+	local cost = Config.PenUnlockCosts[penIndex]
+	if data.coins < cost then
+		return false, "Not enough coins."
+	end
+	data.coins -= cost
+	data.pensUnlocked = penIndex
+	return true, "Pen " .. penIndex .. " unlocked!"
+end
+
+function Actions.UpgradePen(player, data, penIndex)
+	if type(penIndex) ~= "number" or not isPenUnlocked(player, data, penIndex) then
+		return false, "Unlock this pen first."
+	end
+	local level = data.penLevels[penIndex] or 1
+	local baseCost = Config.PenUpgradeCosts[level]
+	if not baseCost then
+		return false, "This pen is fully upgraded."
+	end
+	local cost = baseCost * penIndex
+	if data.coins < cost then
+		return false, "Not enough coins."
+	end
+	data.coins -= cost
+	data.penLevels[penIndex] = level + 1
+	return true, ("Pen %d now holds %d clouds!"):format(penIndex, penCapacity(data, penIndex))
+end
+
+function Actions.Gift(player, data, cloudId, targetUserId)
+	local cloud = data.clouds[cloudId]
+	if not cloud then
+		return false, "Cloud not found."
+	end
+	if type(targetUserId) ~= "number" then
+		return false, "Pick a player."
+	end
+	local target = Players:GetPlayerByUserId(targetUserId)
+	if not target or target == player then
+		return false, "That player isn't here."
+	end
+	local targetData = DataService.get(target)
+	if not targetData then
+		return false, "That player is still loading."
+	end
+	local gift, err = addCloud(target, targetData, cloud.type, cloud.level, cloud.mutation)
+	if not gift then
+		return false, target.DisplayName .. "'s ranch is full."
+	end
+	data.clouds[cloudId] = nil
+	toast(target, ("%s gifted you a %s!"):format(player.DisplayName, Util.cloudName(cloud)), "good")
+	refresh(target)
+	task.spawn(DataService.save, player)
+	task.spawn(DataService.save, target)
+	return true, ("You gifted %s to %s!"):format(Util.cloudName(cloud), target.DisplayName)
+end
+
+function Actions.TutorialNext(player, data)
+	if data.tutorialStep == 3 then
+		data.tutorialStep = 0
+	end
+	return true, nil
+end
+
+-- The player's screen asks for a full update when it starts.
+function Actions.Sync(player, data)
+	return true, nil
+end
+
+function Actions.GoHome(player, data)
+	local plotIndex = plotOf[player]
+	local character = player.Character
+	if plotIndex and character then
+		character:PivotTo(World.spawnCFrame(plotIndex))
+	end
+	return true, nil
+end
+
+local NO_ARGS = { GoHome = true, Collect = true, TutorialNext = true, Sync = true }
+
+local function onAction(player: Player, name, arg1, arg2)
+	if type(name) ~= "string" or not Actions[name] then
+		return false, "Unknown action."
+	end
+	-- Ignore spam: at most ~8 actions per second.
+	local now = os.clock()
+	if lastAction[player] and now - lastAction[player] < 0.12 then
+		return false, nil
+	end
+	lastAction[player] = now
+
+	local data = DataService.get(player)
+	if not data then
+		return false, if name == "Sync" then nil else "Still loading your ranch..."
+	end
+	if not NO_ARGS[name] and type(arg1) ~= "string" and type(arg1) ~= "number" then
+		return false, "Bad request."
+	end
+
+	local ok, success, message = pcall(Actions[name], player, data, arg1, arg2)
+	if not ok then
+		warn("[Ranch] Action " .. name .. " failed: " .. tostring(success))
+		return false, "Something went wrong."
+	end
+	if success then
+		refresh(player)
+	end
+	return success, message
+end
+
+-- Storms ----------------------------------------------------------------------
+
+function Ranch.onStormEnd(weatherName: string)
+	local weather = Config.Weather.Types[weatherName]
+	if not weather then
+		return
+	end
+	local mutation = weather.mutation
+	local newMultiplier = Util.mutationMultiplier(mutation)
+
+	for player, data in DataService.all() do
+		local chance = weather.chance
+		local hasPenned = false
+		for _, cloud in data.clouds do
+			if cloud.pen then
+				hasPenned = true
+				break
+			end
+		end
+		local usedCharm = false
+		if hasPenned and data.stormCharms > 0 then
+			data.stormCharms -= 1
+			chance *= Config.Weather.CharmMultiplier
+			usedCharm = true
+		end
+
+		local mutated = {}
+		for _, cloud in data.clouds do
+			if cloud.pen and Util.mutationMultiplier(cloud.mutation) < newMultiplier and rng:NextNumber() < chance then
+				cloud.mutation = mutation
+				table.insert(mutated, cloud.type)
+			end
+		end
+		data.stats.mutations += #mutated
+
+		if #mutated > 0 then
+			toast(player, ("The %s mutated %d cloud(s) into %s: %s!"):format(
+				weather.displayName, #mutated, mutation, table.concat(mutated, ", ")), "good")
+		elseif hasPenned then
+			toast(player, "The " .. weather.displayName .. " passed. No mutations this time. Next storm soon!", "info")
+		end
+		if usedCharm then
+			toast(player, "Your Storm Charm was used up.", "info")
+		end
+		refresh(player)
+	end
+end
+
+-- Products ------------------------------------------------------------------
+
+local function grantProduct(player: Player, data, productName: string): boolean
+	if productName == "StormCharm" then
+		data.stormCharms += 1
+		toast(player, "Storm Charm ready! It boosts your odds in the next storm.", "good")
+		task.defer(refresh, player)
+		return true
+	end
+	return false
+end
+
+-- Joining and leaving ---------------------------------------------------------
+
+local function sendHome(player: Player)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	local plotIndex = plotOf[player]
+	if root and plotIndex then
+		task.wait(0.1)
+		character:PivotTo(World.spawnCFrame(plotIndex))
+	end
+end
+
+local function setupLeaderstats(player: Player)
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	local coins = Instance.new("IntValue")
+	coins.Name = "Coins"
+	coins.Parent = stats
+	stats.Parent = player
+end
+
+-- Fix up anything that no longer fits (e.g. a refunded Extra Pen pass).
+local function sanitize(player: Player, data)
+	for id, cloud in data.clouds do
+		if not Config.CloudTypes[cloud.type] then
+			data.clouds[id] = nil
+		elseif cloud.pen and not isPenUnlocked(player, data, cloud.pen) then
+			cloud.pen = nil
+		end
+	end
+	for penIndex = 1, 4 do
+		while penCount(data, penIndex) > penCapacity(data, penIndex) do
+			for _, cloud in data.clouds do
+				if cloud.pen == penIndex then
+					cloud.pen = nil
+					break
+				end
+			end
+		end
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	local plotIndex = World.claimPlot(player)
+	if not plotIndex then
+		player:Kick("This server is full. Please try another one!")
+		return
+	end
+	plotOf[player] = plotIndex
+	setupLeaderstats(player)
+	player.CharacterAdded:Connect(function()
+		sendHome(player)
+	end)
+	if player.Character then
+		task.spawn(sendHome, player)
+	end
+
+	local data = DataService.load(player)
+	if not data or not player.Parent then
+		return
+	end
+	Monetization.loadPasses(player)
+	sanitize(player, data)
+
+	-- Offline earnings
+	if data.lastOnline > 0 then
+		local away = math.min(os.time() - data.lastOnline, Config.OfflineCapSeconds)
+		if away >= 60 then
+			local earned = incomeRate(player, data) * away
+			if earned >= 1 then
+				data.pending += earned
+				toast(player, ("Welcome back! Your clouds made %s drizzle while you were away."):format(Util.formatNumber(earned)), "good")
+			end
+		end
+	end
+	data.lastOnline = os.time()
+
+	if data.tutorialStep == 1 then
+		World.spawnWild(plotIndex, "Puff", onCatch, World.tutorialCloudPosition(plotIndex), player.UserId)
+		lastWildSpawn[plotIndex] = os.clock()
+	end
+	if not DataService.canSave(player) then
+		toast(player, "Saving is off. In Studio, turn on Game Settings > Security > Enable Studio Access to API Services.", "bad")
+	end
+	refresh(player)
+end
+
+local function onPlayerRemoving(player: Player)
+	local plotIndex = plotOf[player]
+	plotOf[player] = nil
+	lastAction[player] = nil
+	if plotIndex then
+		World.releasePlot(plotIndex)
+		lastWildSpawn[plotIndex] = nil
+	end
+	DataService.release(player)
+	Monetization.forget(player)
+end
+
+-- Start ---------------------------------------------------------------------
+
+function Ranch.init(remotesFolder: any, shopPrompt: ProximityPrompt)
+	remotes = remotesFolder
+
+	remotes.Action.OnServerInvoke = onAction
+
+	shopPrompt.Triggered:Connect(function(player)
+		remotes.OpenPanel:FireClient(player, "Shop")
+	end)
+
+	for i = 1, Config.Plots.Count do
+		World.getPlot(i).tankPrompt.Triggered:Connect(function(player)
+			if plotOf[player] ~= i then
+				toast(player, "This isn't your Drizzle Tank!", "bad")
+				return
+			end
+			local data = DataService.get(player)
+			if data then
+				local ok, message = collect(player, data)
+				toast(player, message, if ok then "good" else "info")
+				if ok then
+					refresh(player)
+				end
+			end
+		end)
+	end
+
+	Monetization.init({
+		onPassChanged = function(player, passName)
+			local data = DataService.get(player)
+			if data then
+				sanitize(player, data)
+			end
+			toast(player, "Thanks! " .. Config.GamePasses[passName].displayName .. " is active.", "good")
+			refresh(player)
+		end,
+		grantProduct = grantProduct,
+	})
+
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayerAdded, player)
+	end
+
+	-- Income tick: once per second.
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for player, data in DataService.all() do
+				local plotIndex = plotOf[player]
+				if plotIndex then
+					local rate = incomeRate(player, data)
+					data.pending += rate
+					if Monetization.owns(player, "AutoCollect") and data.pending >= 1 then
+						local amount = math.floor(data.pending)
+						data.coins += amount
+						data.pending -= amount
+					end
+					remotes.Stats:FireClient(player, { coins = data.coins, pending = data.pending, rate = rate })
+					World.setTank(plotIndex, data.pending)
+					local leaderstats = player:FindFirstChild("leaderstats")
+					local coins = leaderstats and leaderstats:FindFirstChild("Coins")
+					if coins then
+						coins.Value = math.floor(data.coins)
+					end
+				end
+			end
+		end
+	end)
+
+	-- Wild clouds and shop restocks.
+	task.spawn(function()
+		local lastRestock = Util.restockId(os.time())
+		while true do
+			task.wait(1)
+			local now = os.time()
+			for player, plotIndex in plotOf do
+				-- Drift away clouds nobody caught.
+				for _, model in World.wildModels(plotIndex) do
+					local expires = model:GetAttribute("ExpiresAt")
+					if expires and now >= expires and not model:GetAttribute("TutorialFor") then
+						model:Destroy()
+					end
+				end
+				local last = lastWildSpawn[plotIndex] or 0
+				if World.wildCount(plotIndex) < Config.Wild.MaxPerIsland and os.clock() - last >= Config.Wild.SpawnEverySeconds then
+					lastWildSpawn[plotIndex] = os.clock()
+					if DataService.get(player) then
+						spawnWildFor(player)
+					end
+				end
+			end
+
+			local restock = Util.restockId(now)
+			if restock ~= lastRestock then
+				lastRestock = restock
+				for player in plotOf do
+					toast(player, "The Sky Shop just restocked!", "info")
+					refresh(player)
+				end
+			end
+		end
+	end)
+end
+
+return Ranch
