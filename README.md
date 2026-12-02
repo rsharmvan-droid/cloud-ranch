@@ -128,6 +128,10 @@ Purchases you make in Studio are test purchases and never cost real Robux. To tr
 
 ---
 
+## Sounds
+
+Music and sound effects live in `src/client/Sounds.luau`. All of them come from Roblox's Creator Store and are licensed for Roblox games: music courtesy of APM Music, effects by Pro Sound Effects. To swap one, find a sound in the Creator Store (Audio), copy the number from its link and replace the ID. Players can turn the music off with the 🎵 button.
+
 ## Where things are
 
 | File | What it does |

@@ -21,6 +21,10 @@ local GameState = ReplicatedStorage:WaitForChild("GameState")
 
 local Gui = require(script.Gui)
 local Effects = require(script.Effects)
+local Sounds = require(script.Sounds)
+Gui.onPress = function()
+	Sounds.play("click")
+end
 local C = Gui.Colors
 
 local state = nil -- latest full state from the server
@@ -83,6 +87,20 @@ local collectButton = Gui.button("Collect", C.Green, {
 	Parent = topBar,
 })
 Gui.stroke(Color3.fromRGB(255, 255, 255), 2).Parent = collectButton
+
+-- Music on/off.
+local musicButton = Gui.button("🎵", C.Blue, {
+	AnchorPoint = Vector2.new(0, 0),
+	Position = UDim2.new(0, 12, 0, 64),
+	Size = UDim2.new(0, 44, 0, 44),
+	Parent = screen,
+})
+Gui.stroke(Color3.fromRGB(255, 255, 255), 2).Parent = musicButton
+musicButton.Activated:Connect(function()
+	Sounds.setMusic(not Sounds.isMusicOn())
+	musicButton.Text = if Sounds.isMusicOn() then "🎵" else "🔇"
+	musicButton.BackgroundColor3 = if Sounds.isMusicOn() then C.Blue else C.Grey
+end)
 
 -- Storm timer.
 local weatherBar = topStrip(64, 30, "WeatherBar")
@@ -210,6 +228,7 @@ local toastArea = Gui.new("Frame", {
 local toastCount = 0
 
 local function toast(text: string, kind: string?)
+	Sounds.forMessage(text, kind)
 	toastCount += 1
 	local color = if kind == "good" then C.Green elseif kind == "bad" then C.Red else C.Dark
 	local label = Gui.label(text, {
@@ -671,6 +690,7 @@ end)
 local function onWeatherChanged()
 	local name = GameState:GetAttribute("Weather") or ""
 	Effects.setWeather(name)
+	Sounds.setWeather(name)
 	local info = Config.Weather.Types[name]
 	if info then
 		toast(("A %s is rolling in! Penned clouds may turn %s."):format(info.displayName, info.mutation), "good")

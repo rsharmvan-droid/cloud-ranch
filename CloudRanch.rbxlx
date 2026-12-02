@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX12"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX2"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--[[
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Item class="ReplicatedStorage" referent="RBX13"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX2"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--[[
 	Config: every number that shapes Cloud Ranch lives here.
 	Change values here to rebalance the game. Both the server and the
 	players' devices read this file, so prices and odds always match.
@@ -395,7 +395,7 @@ function Util.shopOffers(restockId: number)
 end
 
 return Util
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX13"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX8"><Properties><string name="Name">Server</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX14"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX8"><Properties><string name="Name">Server</string><ProtectedString name="Source"><![CDATA[--[[
 	Cloud Ranch server entry point.
 	Creates the remotes, builds the world and starts the game systems.
 ]]
@@ -2320,7 +2320,7 @@ function World.tutorialCloudPosition(index: number): Vector3
 end
 
 return World
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX15"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX14"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX11"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[--[[
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX16"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX15"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX12"><Properties><string name="Name">Client</string><ProtectedString name="Source"><![CDATA[--[[
 	Cloud Ranch client: the on-screen interface.
 	  Top:    coins, income, Collect button, storm timer, tutorial hint
 	  Bottom: Clouds, Shop, Pens, Store, Home
@@ -2343,6 +2343,10 @@ local GameState = ReplicatedStorage:WaitForChild("GameState")
 
 local Gui = require(script.Gui)
 local Effects = require(script.Effects)
+local Sounds = require(script.Sounds)
+Gui.onPress = function()
+	Sounds.play("click")
+end
 local C = Gui.Colors
 
 local state = nil -- latest full state from the server
@@ -2405,6 +2409,20 @@ local collectButton = Gui.button("Collect", C.Green, {
 	Parent = topBar,
 })
 Gui.stroke(Color3.fromRGB(255, 255, 255), 2).Parent = collectButton
+
+-- Music on/off.
+local musicButton = Gui.button("🎵", C.Blue, {
+	AnchorPoint = Vector2.new(0, 0),
+	Position = UDim2.new(0, 12, 0, 64),
+	Size = UDim2.new(0, 44, 0, 44),
+	Parent = screen,
+})
+Gui.stroke(Color3.fromRGB(255, 255, 255), 2).Parent = musicButton
+musicButton.Activated:Connect(function()
+	Sounds.setMusic(not Sounds.isMusicOn())
+	musicButton.Text = if Sounds.isMusicOn() then "🎵" else "🔇"
+	musicButton.BackgroundColor3 = if Sounds.isMusicOn() then C.Blue else C.Grey
+end)
 
 -- Storm timer.
 local weatherBar = topStrip(64, 30, "WeatherBar")
@@ -2532,6 +2550,7 @@ local toastArea = Gui.new("Frame", {
 local toastCount = 0
 
 local function toast(text: string, kind: string?)
+	Sounds.forMessage(text, kind)
 	toastCount += 1
 	local color = if kind == "good" then C.Green elseif kind == "bad" then C.Red else C.Dark
 	local label = Gui.label(text, {
@@ -2993,6 +3012,7 @@ end)
 local function onWeatherChanged()
 	local name = GameState:GetAttribute("Weather") or ""
 	Effects.setWeather(name)
+	Sounds.setWeather(name)
 	local info = Config.Weather.Types[name]
 	if info then
 		toast(("A %s is rolling in! Penned clouds may turn %s."):format(info.displayName, info.mutation), "good")
@@ -3280,6 +3300,9 @@ local TweenService = game:GetService("TweenService")
 
 local Gui = {}
 
+-- Set by the main script to play a click sound when any button is pressed.
+Gui.onPress = nil :: (() -> ())?
+
 Gui.Colors = {
 	Panel = Color3.fromRGB(245, 248, 255),
 	Row = Color3.fromRGB(255, 255, 255),
@@ -3399,6 +3422,11 @@ function Gui.juice(button: GuiButton)
 	button.MouseButton1Down:Connect(function()
 		to(0.92, 0.08)
 	end)
+	button.Activated:Connect(function()
+		if Gui.onPress then
+			Gui.onPress()
+		end
+	end)
 	button.MouseButton1Up:Connect(function()
 		to(1.06, 0.15)
 	end)
@@ -3419,4 +3447,161 @@ function Gui.bump(inst: GuiObject)
 end
 
 return Gui
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">Sounds</string><ProtectedString name="Source"><![CDATA[--[[
+	Sounds: background music and little sound effects.
+
+	Every sound comes from Roblox's Creator Store and is licensed for use in
+	Roblox games (music courtesy of APM Music, effects by Pro Sound Effects).
+	To swap one, find a sound in the Creator Store (Audio), copy the number in
+	its link and replace the ID below.
+]]
+
+local SoundService = game:GetService("SoundService")
+local ContentProvider = game:GetService("ContentProvider")
+
+local Sounds = {}
+
+local MUSIC = {
+	{ id = 9040567614, volume = 0.22 }, -- Joyful Piano Story
+	{ id = 1835965894, volume = 0.2 }, -- Happy Carrousel (Alt 1)
+}
+
+-- name = { id, volume, pitch range }
+local EFFECTS = {
+	click = { id = 9112872239, volume = 0.25, pitch = { 1.4, 1.6 } }, -- soft bubble pop
+	catch = { id = 9112872239, volume = 0.6, pitch = { 1.0, 1.15 } }, -- bubble pop
+	coins = { id = 9113849492, volume = 0.5, pitch = { 0.95, 1.1 } }, -- coin jingle
+	hatch = { id = 9116394545, volume = 0.55, pitch = { 1.0, 1.1 } }, -- magic chime
+	levelUp = { id = 9125644775, volume = 0.55, pitch = { 1.0, 1.1 } }, -- twirling sparkle
+	mutate = { id = 9116395089, volume = 0.65, pitch = { 0.95, 1.05 } }, -- big chime cluster
+	error = { id = 9112872239, volume = 0.35, pitch = { 0.6, 0.7 } }, -- low pop
+	thunder = { id = 9120018411, volume = 0.45, pitch = { 1, 1 } }, -- distant rumble
+}
+
+local soundGroup = Instance.new("SoundGroup")
+soundGroup.Name = "CloudRanchSounds"
+soundGroup.Parent = SoundService
+
+local musicGroup = Instance.new("SoundGroup")
+musicGroup.Name = "CloudRanchMusic"
+musicGroup.Parent = SoundService
+
+local effectSounds = {}
+for name, info in EFFECTS do
+	local sound = Instance.new("Sound")
+	sound.Name = name
+	sound.SoundId = "rbxassetid://" .. info.id
+	sound.Volume = info.volume
+	sound.SoundGroup = soundGroup
+	sound.Parent = soundGroup
+	effectSounds[name] = sound
+end
+
+local rng = Random.new()
+
+function Sounds.play(name: string)
+	local template = effectSounds[name]
+	local info = EFFECTS[name]
+	if not template then
+		return
+	end
+	-- Play a copy so the same sound can overlap itself.
+	local sound = template:Clone()
+	sound.PlaybackSpeed = rng:NextNumber(info.pitch[1], info.pitch[2])
+	sound.Parent = soundGroup
+	sound:Play()
+	sound.Ended:Once(function()
+		sound:Destroy()
+	end)
+	task.delay(10, function()
+		if sound.Parent then
+			sound:Destroy()
+		end
+	end)
+end
+
+local thunderSound: Sound? = nil
+
+-- Called when the weather changes.
+function Sounds.setWeather(name: string)
+	if thunderSound then
+		thunderSound:Stop()
+		thunderSound:Destroy()
+		thunderSound = nil
+	end
+	if name == "Thunderstorm" then
+		thunderSound = effectSounds.thunder:Clone()
+		thunderSound.Looped = true
+		thunderSound.Parent = soundGroup
+		thunderSound:Play()
+	elseif name ~= "" then
+		Sounds.play("levelUp")
+	end
+end
+
+-- Picks a sound for a message shown to the player.
+function Sounds.forMessage(text: string, kind: string?)
+	if kind == "bad" then
+		Sounds.play("error")
+	elseif string.find(text, "rolling in") then
+		return -- the storm already has its own sound
+	elseif string.find(text, "^Caught") then
+		Sounds.play("catch")
+		task.delay(0.15, Sounds.play, "hatch")
+	elseif string.find(text, "mutated") then
+		Sounds.play("mutate")
+	elseif string.find(text, "^Merged") then
+		Sounds.play("levelUp")
+	elseif string.find(text, "hatched") then
+		Sounds.play("hatch")
+	elseif string.find(text, "coins") then
+		Sounds.play("coins")
+	elseif kind == "good" then
+		Sounds.play("hatch")
+	end
+end
+
+-- Music: plays the tracks in turn, forever.
+local musicOn = true
+local currentTrack: Sound? = nil
+
+function Sounds.setMusic(on: boolean)
+	musicOn = on
+	musicGroup.Volume = if on then 1 else 0
+end
+
+function Sounds.isMusicOn(): boolean
+	return musicOn
+end
+
+task.spawn(function()
+	local tracks = {}
+	for i, info in MUSIC do
+		local sound = Instance.new("Sound")
+		sound.Name = "Music" .. i
+		sound.SoundId = "rbxassetid://" .. info.id
+		sound.Volume = info.volume
+		sound.SoundGroup = musicGroup
+		sound.Parent = musicGroup
+		tracks[i] = sound
+	end
+	pcall(function()
+		ContentProvider:PreloadAsync(tracks)
+	end)
+	local index = 1
+	while true do
+		currentTrack = tracks[index]
+		currentTrack:Play()
+		if currentTrack.TimeLength > 0 then
+			currentTrack.Ended:Wait()
+		else
+			task.wait(120)
+			currentTrack:Stop()
+		end
+		task.wait(2)
+		index = index % #tracks + 1
+	end
+end)
+
+return Sounds
 ]]></ProtectedString></Properties></Item></Item></Item></Item></roblox>

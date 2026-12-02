@@ -6,6 +6,9 @@ local TweenService = game:GetService("TweenService")
 
 local Gui = {}
 
+-- Set by the main script to play a click sound when any button is pressed.
+Gui.onPress = nil :: (() -> ())?
+
 Gui.Colors = {
 	Panel = Color3.fromRGB(245, 248, 255),
 	Row = Color3.fromRGB(255, 255, 255),
@@ -124,6 +127,11 @@ function Gui.juice(button: GuiButton)
 	end)
 	button.MouseButton1Down:Connect(function()
 		to(0.92, 0.08)
+	end)
+	button.Activated:Connect(function()
+		if Gui.onPress then
+			Gui.onPress()
+		end
 	end)
 	button.MouseButton1Up:Connect(function()
 		to(1.06, 0.15)
