@@ -561,7 +561,32 @@ local function buildIsland(index: number)
 		})
 		local half = PEN_SIZE / 2
 		local rails = {}
-		for _, railCf in {
+		-- Wooden fence models along each side, if the Fence model is in the place.
+		local fenceSource = assetModel("Fence")
+		if fenceSource then
+			local _, box = fenceSource:GetBoundingBox()
+			local alongZ = box.Z > box.X
+			local naturalLength = math.max(box.X, box.Z) * (2.6 / box.Y)
+			local segments = math.max(1, math.floor(PEN_SIZE / naturalLength + 0.5))
+			local segLength = PEN_SIZE / segments
+			fenceSource:Destroy()
+			for side = 0, 3 do
+				local sideCf = penCf * CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, 0.4, -half)
+				for i = 1, segments do
+					local x = -half + segLength * (i - 0.5)
+					local cfSeg = sideCf * CFrame.new(x, 0, 0) * (if alongZ then CFrame.Angles(0, math.pi / 2, 0) else CFrame.identity)
+					local seg = placeAsset("Fence", folder, cfSeg, segLength, "X")
+					if seg then
+						for _, d in seg:GetDescendants() do
+							if d:IsA("BasePart") then
+								table.insert(rails, d)
+							end
+						end
+					end
+				end
+			end
+		end
+		for _, railCf in if fenceSource then {} else {
 			CFrame.new(0, 1.5, -half), CFrame.new(0, 1.5, half),
 			CFrame.new(-half, 1.5, 0) * CFrame.Angles(0, math.rad(90), 0),
 			CFrame.new(half, 1.5, 0) * CFrame.Angles(0, math.rad(90), 0),
@@ -573,7 +598,7 @@ local function buildIsland(index: number)
 				CanCollide = false,
 			}))
 		end
-		for _, corner in { Vector3.new(-half, 0, -half), Vector3.new(half, 0, -half), Vector3.new(-half, 0, half), Vector3.new(half, 0, half) } do
+		for _, corner in if fenceSource then {} else { Vector3.new(-half, 0, -half), Vector3.new(half, 0, -half), Vector3.new(-half, 0, half), Vector3.new(half, 0, half) } do
 			table.insert(rails, newPart(folder, {
 				Size = Vector3.new(0.8, 2.6, 0.8),
 				CFrame = penCf * CFrame.new(corner + Vector3.new(0, 1.3, 0)),
