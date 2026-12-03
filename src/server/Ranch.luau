@@ -517,6 +517,24 @@ function Actions.OpenAdvent(player, data, day)
 	return true, ("🎁 December %d: you got %s!"):format(day, got)
 end
 
+function Actions.RedeemCode(player, data, code)
+	if type(code) ~= "string" or #code > 30 then
+		return false, "Type a code first."
+	end
+	code = string.upper((string.gsub(code, "%s", "")))
+	local reward = Config.Codes[code]
+	if not reward then
+		return false, "That code doesn't exist. Check the game description for codes!"
+	end
+	if data.codes[code] then
+		return false, "You already used that code."
+	end
+	data.codes[code] = true
+	local got = grantReward(player, data, reward)
+	task.spawn(DataService.save, player)
+	return true, ("Code %s redeemed! You got %s."):format(code, got)
+end
+
 function Actions.TutorialNext(player, data)
 	if data.tutorialStep == 3 then
 		data.tutorialStep = 0

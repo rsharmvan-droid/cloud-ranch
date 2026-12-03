@@ -269,6 +269,15 @@ Config.DailyRewards = {
 	{ kind = "egg", egg = "Storm", count = 1 },
 }
 
+-- Codes ---------------------------------------------------------------------------
+-- Free codes players type in the Store. Each works once per player.
+-- Add new ones with each update and post them in the game description.
+Config.Codes = {
+	LAUNCH = { kind = "coins", seconds = 15 * 60, minCoins = 1000 },
+	SNOWDAY = { kind = "charm", count = 2 },
+	FLUFFY = { kind = "egg", egg = "Misty", count = 1 },
+}
+
 -- Advent calendar -----------------------------------------------------------------
 -- One gift a day from Dec 5 to Dec 25 (UTC). Only today's door can be opened.
 -- The calendar button shows from ShowFromDay so players see it coming.

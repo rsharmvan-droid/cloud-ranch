@@ -46,6 +46,7 @@ local function template()
 		adViews = { day = 0, count = 0 },
 		daily = { day = 0, streak = 0 }, -- last claimed UTC day number, current streak
 		advent = { year = 0, opened = {} }, -- opened["d12"] = true
+		codes = {}, -- codes["LAUNCH"] = true once redeemed
 		stats = { caught = 0, hatched = 0, mutations = 0, merges = 0 },
 	}
 end

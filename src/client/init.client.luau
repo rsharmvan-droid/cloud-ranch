@@ -561,6 +561,37 @@ end
 local function renderStore()
 	panelTitle.Text = "Store"
 	panelSubtitle.Text = "Every cloud can be earned for free. These just speed things up!"
+	-- Free codes box.
+	rowCount += 1
+	local codeRow = Gui.new("Frame", {
+		Size = UDim2.new(1, -8, 0, 56),
+		BackgroundColor3 = C.Row,
+		LayoutOrder = rowCount,
+		Parent = body,
+	}, { Gui.corner(12), Gui.padding(8) })
+	local codeBox = Gui.new("TextBox", {
+		Size = UDim2.new(1, -84, 1, 0),
+		BackgroundColor3 = Color3.fromRGB(235, 240, 250),
+		Font = Gui.Font,
+		PlaceholderText = "🎟️ Enter a free code",
+		Text = "",
+		TextScaled = true,
+		TextColor3 = C.Text,
+		ClearTextOnFocus = false,
+		Parent = codeRow,
+	}, { Gui.corner(10), Gui.new("UITextSizeConstraint", { MaxTextSize = 22 }), Gui.padding(6) })
+	local redeem = Gui.button("Redeem", C.Green, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(0, 78, 1, 0),
+		Parent = codeRow,
+	})
+	redeem.Activated:Connect(function()
+		if codeBox.Text ~= "" and act("RedeemCode", codeBox.Text) then
+			codeBox.Text = ""
+			Effects.celebrate()
+		end
+	end)
 	for _, passName in Config.PassOrder do
 		local pass = Config.GamePasses[passName]
 		local owned = state.passes[passName]
