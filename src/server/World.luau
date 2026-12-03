@@ -270,7 +270,7 @@ end
 -- A round, candy-coloured tree.
 local function buildTree(parent, cf: CFrame, rng: Random)
 	local treeName = if rng:NextNumber() < 0.6 then "TreeRound" else "TreeCartoon"
-	if placeAsset(treeName, parent, cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), rng:NextNumber(9, 13), "Y", true) then
+	if placeAsset(treeName, parent, cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), rng:NextNumber(7, 10), "Y", true) then
 		return
 	end
 	local height = rng:NextNumber(5, 8)
@@ -589,8 +589,8 @@ local function buildIsland(index: number)
 		Name = "Bridge",
 		Size = Vector3.new(8, 1, bridgeLength),
 		CFrame = CFrame.lookAt(mid, Vector3.new(0, h - 0.5, 0)),
-		Color = BRIDGE,
-		Material = Enum.Material.SmoothPlastic,
+		Color = Color3.fromRGB(200, 150, 105),
+		Material = Enum.Material.WoodPlanks,
 	})
 
 	-- Sign with the owner's name
