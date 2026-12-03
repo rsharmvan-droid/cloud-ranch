@@ -99,7 +99,7 @@ function Sounds.forMessage(text: string, kind: string?)
 	elseif string.find(text, "^Caught") then
 		Sounds.play("catch")
 		task.delay(0.15, Sounds.play, "hatch")
-	elseif string.find(text, "mutated") then
+	elseif string.find(text, "mutated") or string.find(text, "streak!") or string.find(text, "December %d+: you got") then
 		Sounds.play("mutate")
 	elseif string.find(text, "^Merged") then
 		Sounds.play("levelUp")

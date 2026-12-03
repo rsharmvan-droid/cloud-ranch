@@ -44,7 +44,11 @@ Config.CloudTypes = {
 	Thunderhead = { rarity = "Rare", income = 20, size = 1.2, color = Color3.fromRGB(115, 115, 150) },
 	Sunbeam = { rarity = "Legendary", income = 60, size = 1.3, color = Color3.fromRGB(255, 225, 140) },
 	Nimbus = { rarity = "Legendary", income = 90, size = 1.35, color = Color3.fromRGB(255, 185, 230) },
+	-- Limited clouds: never wild or in eggs. Only from events like the advent calendar.
+	Frosty = { rarity = "Rare", income = 18, size = 1.1, color = Color3.fromRGB(205, 240, 255), limited = true },
+	Jingle = { rarity = "Legendary", income = 110, size = 1.35, color = Color3.fromRGB(255, 130, 130), limited = true },
 }
+Config.LimitedOrder = { "Frosty", "Jingle" }
 
 -- Merging two identical clouds (same type and level) makes one cloud a level
 -- higher. Each level multiplies income, so merging always beats keeping two.
@@ -136,8 +140,34 @@ Config.GamePasses = {
 	ExtraPen = { id = 2107114987, displayName = "Extra Pen", description = "Unlocks a 4th pen on your island." },
 	DoubleDrizzle = { id = 2108752410, displayName = "2x Drizzle", description = "All your clouds earn double, forever." },
 	AutoCollect = { id = 2104139057, displayName = "Auto Collect", description = "Drizzle goes straight into your coins." },
+	BiggerNet = {
+		id = 2108891438,
+		displayName = "Bigger Net",
+		description = "Wild clouds come twice as often, and rare ones are twice as likely.",
+	},
 }
-Config.PassOrder = { "ExtraPen", "DoubleDrizzle", "AutoCollect" }
+Config.PassOrder = { "BiggerNet", "AutoCollect", "DoubleDrizzle", "ExtraPen" }
+-- Little pictures shown next to each item in the Store.
+Config.Icons = {
+	ExtraPen = "🏡",
+	DoubleDrizzle = "⚡",
+	AutoCollect = "🧲",
+	BiggerNet = "🥅",
+	StormCharm = "🍀",
+	CoinsSmall = "💰",
+	CoinsMedium = "💰",
+	CoinsLarge = "💎",
+	StormEggBundle = "🥚",
+	GoldenEgg = "🌟",
+	AdStormCharm = "📺",
+}
+
+-- Bigger Net pass ----------------------------------------------------------------
+Config.BiggerNet = {
+	SpawnSpeed = 2, -- wild clouds spawn this many times as often
+	ExtraWild = 2, -- more wild clouds can float over the island at once
+	Luck = { Uncommon = 1.5, Rare = 2, Legendary = 2 }, -- wild rarity weight multipliers
+}
 
 -- kind = "charm"  : one Storm Charm
 --        "coins"  : coins worth `seconds` of the player's current income, at least `minCoins`
@@ -222,6 +252,57 @@ Config.WeeklyEvent = {
 	ChanceMultiplier = 1.5, -- mutation odds during the event
 	ExtraWeights = { AuroraStorm = 25 },
 	ForceOn = false, -- set true to test the event any day
+}
+
+-- Daily reward ------------------------------------------------------------------
+-- Log in on back-to-back days (UTC) to climb the streak. Missing a day starts
+-- it over at day 1. After day 7 the cycle repeats.
+-- Reward kinds: coins (seconds of income, at least minCoins), charm (count),
+-- egg (hatches count eggs of type egg), cloud (type, optional mutation).
+Config.DailyRewards = {
+	{ kind = "coins", seconds = 5 * 60, minCoins = 250 },
+	{ kind = "egg", egg = "Fluff", count = 2 },
+	{ kind = "coins", seconds = 15 * 60, minCoins = 800 },
+	{ kind = "charm", count = 1 },
+	{ kind = "egg", egg = "Misty", count = 1 },
+	{ kind = "coins", seconds = 45 * 60, minCoins = 3000 },
+	{ kind = "egg", egg = "Storm", count = 1 },
+}
+
+-- Advent calendar -----------------------------------------------------------------
+-- One gift a day from Dec 5 to Dec 25 (UTC). Only today's door can be opened.
+-- The calendar button shows from ShowFromDay so players see it coming.
+Config.Advent = {
+	Year = 2026,
+	Month = 12,
+	ShowFromDay = 1,
+	ShowUntilDay = 31,
+	FirstDay = 5,
+	LastDay = 25,
+	StudioForceDay = 12, -- set to a day number (e.g. 12) to test in Studio
+	Gifts = {
+		[5] = { kind = "coins", seconds = 10 * 60, minCoins = 500 },
+		[6] = { kind = "charm", count = 1 },
+		[7] = { kind = "egg", egg = "Misty", count = 1 },
+		[8] = { kind = "coins", seconds = 20 * 60, minCoins = 1000 },
+		[9] = { kind = "charm", count = 2 },
+		[10] = { kind = "egg", egg = "Misty", count = 2 },
+		[11] = { kind = "coins", seconds = 30 * 60, minCoins = 2000 },
+		[12] = { kind = "cloud", type = "Frosty" },
+		[13] = { kind = "coins", seconds = 45 * 60, minCoins = 3000 },
+		[14] = { kind = "egg", egg = "Storm", count = 1 },
+		[15] = { kind = "charm", count = 3 },
+		[16] = { kind = "coins", seconds = 60 * 60, minCoins = 5000 },
+		[17] = { kind = "egg", egg = "Storm", count = 1 },
+		[18] = { kind = "coins", seconds = 60 * 60, minCoins = 6000 },
+		[19] = { kind = "cloud", type = "Frosty", mutation = "Snowy" },
+		[20] = { kind = "egg", egg = "Storm", count = 2 },
+		[21] = { kind = "coins", seconds = 2 * 60 * 60, minCoins = 10000 },
+		[22] = { kind = "charm", count = 3 },
+		[23] = { kind = "egg", egg = "Golden", count = 1 },
+		[24] = { kind = "coins", seconds = 3 * 60 * 60, minCoins = 20000 },
+		[25] = { kind = "cloud", type = "Jingle" },
+	},
 }
 
 -- Testing -------------------------------------------------------------------

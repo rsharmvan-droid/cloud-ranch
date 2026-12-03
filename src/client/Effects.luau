@@ -187,6 +187,34 @@ local function updateBeam()
 	beam = newBeam
 end
 
+-- A burst of sparkles and confetti around the player, for rewards.
+function Effects.celebrate()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local burst = Instance.new("ParticleEmitter")
+	burst.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	burst.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 220, 90)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 130, 190)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 200, 255)),
+	})
+	burst.LightEmission = 1
+	burst.Size = NumberSequence.new(0.8, 0)
+	burst.Lifetime = NumberRange.new(0.8, 1.4)
+	burst.Speed = NumberRange.new(12, 22)
+	burst.SpreadAngle = Vector2.new(180, 180)
+	burst.Acceleration = Vector3.new(0, -20, 0)
+	burst.Enabled = false
+	burst.Parent = root
+	burst:Emit(60)
+	task.delay(2, function()
+		burst:Destroy()
+	end)
+end
+
 function Effects.setTutorial(step: number, myPlotIndex: number?)
 	tutorialStep = step
 	plotIndex = myPlotIndex

@@ -9,6 +9,7 @@
 local Players = game:GetService("Players")
 local AdService = game:GetService("AdService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -139,6 +140,59 @@ local function shopSnapshot(data)
 	}
 end
 
+-- Daily reward and advent calendar --------------------------------------------
+
+local function dailySnapshot(data)
+	local today = Util.dayNumber(os.time())
+	local canClaim = data.daily.day ~= today
+	-- The streak the next claim would give (a missed day starts over at 1).
+	local nextStreak = if data.daily.day == today - 1 then data.daily.streak + 1 elseif canClaim then 1 else data.daily.streak
+	return {
+		canClaim = canClaim,
+		streak = if canClaim and data.daily.day ~= today - 1 then 0 else data.daily.streak,
+		nextIndex = Util.dailyIndex(nextStreak),
+		claimedIndex = if canClaim then nil else Util.dailyIndex(data.daily.streak),
+		nextAt = (today + 1) * 86400,
+	}
+end
+
+local function adventSnapshot(data)
+	local visible, day = Util.adventToday(os.time(), RunService:IsStudio())
+	if data.advent.year ~= Config.Advent.Year then
+		data.advent.year = Config.Advent.Year
+		data.advent.opened = {}
+	end
+	-- String keys ("d12") so the table survives the trip to the player's device.
+	return { visible = visible, today = day, opened = table.clone(data.advent.opened) }
+end
+
+-- Gives a reward from Config.DailyRewards or Config.Advent.Gifts.
+-- Returns a short description of what the player got.
+local function grantReward(player: Player, data, reward): string
+	if reward.kind == "coins" then
+		local amount = Util.rewardCoins(reward, incomeRate(player, data))
+		data.coins += amount
+		return Util.formatNumber(amount) .. " coins"
+	elseif reward.kind == "charm" then
+		data.stormCharms += reward.count or 1
+		return Util.rewardText(reward, 0)
+	elseif reward.kind == "egg" then
+		local egg = Config.Eggs[reward.egg]
+		local names = {}
+		for _ = 1, reward.count or 1 do
+			local typeName = Util.rollCloudType(rng, egg.odds)
+			addCloud(player, data, typeName, 1, nil, true)
+			data.stats.hatched += 1
+			table.insert(names, Config.CloudTypes[typeName].rarity .. " " .. typeName)
+		end
+		return Util.rewardText(reward, 0) .. ": " .. table.concat(names, ", ")
+	elseif reward.kind == "cloud" then
+		addCloud(player, data, reward.type, 1, reward.mutation, true)
+		return Util.rewardText(reward, 0)
+	end
+	return "a gift"
+end
+
 -- Sends the player everything their screen needs, and redraws their island.
 local function refresh(player: Player)
 	local data = DataService.get(player)
@@ -177,6 +231,8 @@ local function refresh(player: Player)
 		adLimit = Config.Ads.DailyLimit,
 		passes = passes,
 		shop = shopSnapshot(data),
+		daily = dailySnapshot(data),
+		advent = adventSnapshot(data),
 		plotIndex = plotIndex,
 		canSave = DataService.canSave(player),
 	})
@@ -233,7 +289,15 @@ local function spawnWildFor(player: Player)
 	if not plotIndex then
 		return
 	end
-	local typeName = Util.rollCloudType(rng, Util.wildRarityWeights())
+	local weights = Util.wildRarityWeights()
+	if Monetization.owns(player, "BiggerNet") then
+		for rarity, mult in Config.BiggerNet.Luck do
+			if weights[rarity] then
+				weights[rarity] *= mult
+			end
+		end
+	end
+	local typeName = Util.rollCloudType(rng, weights)
 	World.spawnWild(plotIndex, typeName, onCatch)
 	local rarity = Config.CloudTypes[typeName].rarity
 	if rarity == "Rare" or rarity == "Legendary" then
@@ -410,6 +474,49 @@ function Actions.Gift(player, data, cloudId, targetUserId)
 	return true, ("You gifted %s to %s!"):format(Util.cloudName(cloud), target.DisplayName)
 end
 
+function Actions.ClaimDaily(player, data)
+	local today = Util.dayNumber(os.time())
+	if data.daily.day == today then
+		return false, "You already claimed today's reward. Come back tomorrow!"
+	end
+	if data.daily.day == today - 1 then
+		data.daily.streak += 1
+	else
+		data.daily.streak = 1
+	end
+	data.daily.day = today
+	local reward = Config.DailyRewards[Util.dailyIndex(data.daily.streak)]
+	local got = grantReward(player, data, reward)
+	task.spawn(DataService.save, player)
+	return true, ("Day %d streak! You got %s."):format(data.daily.streak, got)
+end
+
+function Actions.OpenAdvent(player, data, day)
+	local advent = Config.Advent
+	local _, today = Util.adventToday(os.time(), RunService:IsStudio())
+	if type(day) ~= "number" or not advent.Gifts[day] then
+		return false, "That door doesn't exist."
+	end
+	if today == nil or today < advent.FirstDay then
+		return false, ("The calendar opens on December %d!"):format(advent.FirstDay)
+	end
+	if day > today then
+		return false, "No peeking! That door opens on December " .. day .. "."
+	end
+	if day < today then
+		return false, "That day has passed. Open today's door!"
+	end
+	adventSnapshot(data) -- resets the calendar if it's a new year
+	local key = "d" .. day
+	if data.advent.opened[key] then
+		return false, "You already opened today's gift. Come back tomorrow!"
+	end
+	data.advent.opened[key] = true
+	local got = grantReward(player, data, advent.Gifts[day])
+	task.spawn(DataService.save, player)
+	return true, ("🎁 December %d: you got %s!"):format(day, got)
+end
+
 function Actions.TutorialNext(player, data)
 	if data.tutorialStep == 3 then
 		data.tutorialStep = 0
@@ -456,7 +563,7 @@ function Actions.GoHome(player, data)
 	return true, nil
 end
 
-local NO_ARGS = { GoHome = true, Collect = true, TutorialNext = true, Sync = true, WatchAd = true }
+local NO_ARGS = { GoHome = true, Collect = true, TutorialNext = true, Sync = true, WatchAd = true, ClaimDaily = true }
 
 local function onAction(player: Player, name, arg1, arg2)
 	if type(name) ~= "string" or not Actions[name] then
@@ -664,6 +771,9 @@ local function onPlayerAdded(player: Player)
 		World.spawnWild(plotIndex, "Puff", onCatch, World.tutorialCloudPosition(plotIndex), player.UserId)
 		lastWildSpawn[plotIndex] = os.clock()
 	end
+	if data.tutorialStep == 0 and data.daily.day ~= Util.dayNumber(os.time()) then
+		toast(player, "🎁 Your daily reward is ready! Tap the gift button.", "good")
+	end
 	if not DataService.canSave(player) then
 		toast(player, "Saving is off. In Studio, turn on Game Settings > Security > Enable Studio Access to API Services.", "bad")
 	end
@@ -774,7 +884,12 @@ function Ranch.init(remotesFolder: any, shopPrompt: ProximityPrompt)
 					end
 				end
 				local last = lastWildSpawn[plotIndex] or 0
-				if World.wildCount(plotIndex) < Config.Wild.MaxPerIsland and os.clock() - last >= Config.Wild.SpawnEverySeconds then
+				local maxWild, every = Config.Wild.MaxPerIsland, Config.Wild.SpawnEverySeconds
+				if Monetization.owns(player, "BiggerNet") then
+					maxWild += Config.BiggerNet.ExtraWild
+					every /= Config.BiggerNet.SpawnSpeed
+				end
+				if World.wildCount(plotIndex) < maxWild and os.clock() - last >= every then
 					lastWildSpawn[plotIndex] = os.clock()
 					if DataService.get(player) then
 						spawnWildFor(player)

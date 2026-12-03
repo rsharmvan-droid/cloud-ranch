@@ -66,11 +66,11 @@ local function uprightCylinder(parent, cframe: CFrame, height: number, diameter:
 	return newPart(parent, props)
 end
 
-local function billboard(adornee: BasePart, text: string, color: Color3, offsetY: number, width: number?)
+local function billboard(adornee: BasePart, text: string, color: Color3, offsetY: number, width: number?, maxDistance: number?)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(width or 10, 2)
 	gui.StudsOffset = Vector3.new(0, offsetY, 0)
-	gui.MaxDistance = 150
+	gui.MaxDistance = maxDistance or 150
 	gui.LightInfluence = 0
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
@@ -193,7 +193,8 @@ function World.buildCloud(typeName: string, level: number, mutation: string?): M
 	end
 
 	local title = Util.cloudName({ type = typeName, level = level, mutation = mutation })
-	billboard(body, title, rarity.color, 2.6 * s, 8)
+	-- Short range, so far-away clouds don't scatter labels across the screen.
+	billboard(body, title, rarity.color, 2.6 * s, 6, 45).Parent.Name = "NameTag"
 
 	CollectionService:AddTag(model, "CloudVisual")
 	return model
@@ -700,6 +701,23 @@ function World.spawnWild(index: number, typeName: string, onCatch, position: Vec
 
 	local model = World.buildCloud(typeName, 1, nil)
 	model:ScaleTo(0.7) -- babies are small
+	-- Wild babies don't need a name tag: the Catch prompt already names them.
+	local tag = model:FindFirstChild("NameTag", true)
+	if tag then
+		tag:Destroy()
+	end
+	if tutorialUserId then
+		-- A big bouncing sign so brand-new players know exactly what to do.
+		local sign = billboard(model.PrimaryPart, "👇 Catch me!", Color3.fromRGB(255, 230, 90), 4, 9, 200)
+		sign.Parent.AlwaysOnTop = true
+		task.spawn(function()
+			local t = 0
+			while sign.Parent and sign.Parent.Parent do
+				t += task.wait()
+				sign.Parent.StudsOffset = Vector3.new(0, 4 + math.sin(t * 4) * 0.5, 0)
+			end
+		end)
+	end
 	local spawnPos = (plot.cframe * CFrame.new(SPAWN_OFFSET)).Position
 	model:PivotTo(CFrame.lookAt(position, Vector3.new(spawnPos.X, position.Y, spawnPos.Z)))
 	model:SetAttribute("Plot", index)

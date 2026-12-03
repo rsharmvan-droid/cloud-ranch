@@ -4,6 +4,10 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+
+-- Phones and tablets play sideways (landscape) only.
+StarterGui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 
 -- Remotes: how players' devices talk to the server.
 local remotes = Instance.new("Folder")

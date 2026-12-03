@@ -57,6 +57,9 @@ end
 
 function Util.formatTime(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
+	if seconds >= 3600 then
+		return string.format("%d:%02d:%02d", math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60)
+	end
 	return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
 end
 
@@ -80,10 +83,11 @@ function Util.pickWeighted(rng: Random, weights): string
 	return keys[#keys]
 end
 
+-- Cloud types of a rarity that can be found wild or in eggs (not limited ones).
 function Util.typesOfRarity(rarity: string)
 	local list = {}
 	for _, typeName in Config.CloudOrder do
-		if Config.CloudTypes[typeName].rarity == rarity then
+		if Config.CloudTypes[typeName].rarity == rarity and not Config.CloudTypes[typeName].limited then
 			table.insert(list, typeName)
 		end
 	end
@@ -141,6 +145,68 @@ end
 -- Day number used to reset daily limits.
 function Util.dayNumber(now: number): number
 	return math.floor(now / 86400)
+end
+
+-- Rewards (daily streak and advent calendar) --------------------------------------
+
+-- What a reward is worth in coins for a player earning `rate` per second.
+function Util.rewardCoins(reward, rate: number): number
+	return math.max(reward.minCoins or 0, math.floor((rate or 0) * (reward.seconds or 0)))
+end
+
+function Util.rewardIcon(reward): string
+	if reward.kind == "coins" then
+		return "💰"
+	elseif reward.kind == "charm" then
+		return "🍀"
+	elseif reward.kind == "egg" then
+		return if reward.egg == "Golden" then "🌟" else "🥚"
+	elseif reward.kind == "cloud" then
+		return "☁️"
+	end
+	return "🎁"
+end
+
+-- "3,000 coins", "2 Storm Charms", "Storm Egg", "Snowy Frosty cloud"
+function Util.rewardText(reward, rate: number): string
+	if reward.kind == "coins" then
+		return Util.formatNumber(Util.rewardCoins(reward, rate)) .. " coins"
+	elseif reward.kind == "charm" then
+		local n = reward.count or 1
+		return if n == 1 then "1 Storm Charm" else n .. " Storm Charms"
+	elseif reward.kind == "egg" then
+		local n = reward.count or 1
+		local name = Config.Eggs[reward.egg].displayName
+		return if n == 1 then name else n .. " " .. name .. "s"
+	elseif reward.kind == "cloud" then
+		local name = reward.type
+		if reward.mutation then
+			name = reward.mutation .. " " .. name
+		end
+		local limited = Config.CloudTypes[reward.type] and Config.CloudTypes[reward.type].limited
+		return name .. (if limited then " (limited cloud!)" else " cloud")
+	end
+	return "a gift"
+end
+
+-- Index into Config.DailyRewards for a streak of `streak` days (1 = first day).
+function Util.dailyIndex(streak: number): number
+	return ((math.max(streak, 1) - 1) % #Config.DailyRewards) + 1
+end
+
+-- Advent calendar: returns (visible, day) where day is today's date in December
+-- (UTC), or nil outside the calendar window.
+function Util.adventToday(now: number, isStudio: boolean?)
+	local advent = Config.Advent
+	if isStudio and advent.StudioForceDay then
+		return true, advent.StudioForceDay
+	end
+	local t = os.date("!*t", math.floor(now))
+	if t.year ~= advent.Year or t.month ~= advent.Month then
+		return false, nil
+	end
+	local visible = t.day >= advent.ShowFromDay and t.day <= advent.ShowUntilDay
+	return visible, t.day
 end
 
 -- Sky Shop -------------------------------------------------------------------

@@ -29,10 +29,15 @@ end
 local C = Gui.Colors
 
 local state = nil -- latest full state from the server
-local currentPanel = nil -- "Clouds" | "Shop" | "Pens" | "Store" | "Gift"
+local currentPanel = nil -- "Clouds" | "Shop" | "Pens" | "Store" | "Gift" | "Daily" | "Advent"
 local giftCloudId = nil
 
 -- Screen ----------------------------------------------------------------------
+
+-- Phones and tablets: always play sideways (landscape), never up and down.
+pcall(function()
+	player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+end)
 
 local screen = Gui.new("ScreenGui", {
 	Name = "CloudRanchUI",
@@ -102,6 +107,34 @@ musicButton.Activated:Connect(function()
 	musicButton.Text = if Sounds.isMusicOn() then "🎵" else "🔇"
 	musicButton.BackgroundColor3 = if Sounds.isMusicOn() then C.Blue else C.Grey
 end)
+
+-- Side buttons: daily reward and advent calendar, each with a red "!" badge
+-- when there's something to claim.
+local function sideButton(text: string, color: Color3, y: number)
+	local button = Gui.button(text, color, {
+		Position = UDim2.new(0, 12, 0, y),
+		Size = UDim2.new(0, 44, 0, 44),
+		Parent = screen,
+	})
+	Gui.stroke(Color3.fromRGB(255, 255, 255), 2).Parent = button
+	local badge = Gui.label("!", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -2, 0, 2),
+		Size = UDim2.new(0, 20, 0, 20),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = C.Red,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Visible = false,
+		ZIndex = 3,
+		Parent = button,
+	})
+	Gui.corner(10).Parent = badge
+	return button, badge
+end
+local dailyButton, dailyBadge = sideButton("🎁", C.Pink, 114)
+local adventButton, adventBadge = sideButton("🎄", C.Green, 164)
+adventButton.Visible = false
 
 -- Storm timer.
 local weatherBar = topStrip(64, 30, "WeatherBar")
@@ -330,7 +363,7 @@ end
 -- A white row with a colour dot, a title, a line of detail and some buttons.
 -- buttons = { { text, color, onClick, enabled? }, ... }
 local rowCount = 0
-local function addRow(dotColor: Color3?, title: string, detail: string, buttons)
+local function addRow(dotColor: Color3?, title: string, detail: string, buttons, icon: string?)
 	rowCount += 1
 	local row = Gui.new("Frame", {
 		Size = UDim2.new(1, -8, 0, 70),
@@ -340,14 +373,24 @@ local function addRow(dotColor: Color3?, title: string, detail: string, buttons)
 	}, { Gui.corner(12), Gui.padding(8) })
 	local textLeft = 0
 	if dotColor then
-		Gui.new("Frame", {
-			Size = UDim2.new(0, 34, 0, 34),
+		local dot = Gui.new("Frame", {
+			Size = UDim2.new(0, 44, 0, 44),
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 0, 0.5, 0),
 			BackgroundColor3 = dotColor,
 			Parent = row,
-		}, { Gui.corner(17), Gui.stroke(C.Grey, 1) })
-		textLeft = 42
+		}, { Gui.corner(22), Gui.stroke(Color3.fromRGB(255, 255, 255), 2) })
+		Gui.shine(dot)
+		if icon then
+			Gui.label(icon, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(0.75, 0.75),
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Parent = dot,
+			})
+		end
+		textLeft = 52
 	end
 	local buttonCount = buttons and #buttons or 0
 	local buttonsWidth = buttonCount * 74
@@ -435,6 +478,7 @@ local function renderClouds()
 		local rarity = info.rarity
 		local where = if cloud.pen then "Pen " .. cloud.pen else "Storage"
 		local detail = ("%s · %s/s · %s"):format(rarity, Util.formatNumber(Util.cloudIncome(cloud)), where)
+		local icon = if info.limited then "🎄" elseif cloud.mutation then "✨" else "☁️"
 		addRow(Config.Rarities[rarity].color, Util.cloudName(cloud), detail, {
 			{ if cloud.pen then "Store" else "Pen", C.Blue, function()
 				act("TogglePen", cloud.id)
@@ -450,7 +494,7 @@ local function renderClouds()
 			{ "Sell", C.Red, function()
 				act("Sell", cloud.id)
 			end },
-		})
+		}, icon)
 	end
 	addNote("Merge two of the same cloud and level to level it up. Clouds in pens can mutate in storms!")
 end
@@ -470,7 +514,7 @@ local function renderShop()
 			{ "Buy", C.Green, function()
 				act("BuyEgg", offer.egg)
 			end, canBuy },
-		})
+		}, if offer.egg == "Golden" then "🌟" else "🥚")
 	end
 	addNote("Rare eggs don't show up every restock. Odds are shown for every egg.")
 end
@@ -489,13 +533,13 @@ local function renderPens()
 			local detail = if pen.upgradeCost
 				then ("Holds %d · upgrade to %d for %s coins"):format(pen.capacity, Config.PenCapacities[pen.level + 1], Util.formatNumber(pen.upgradeCost))
 				else ("Holds %d · fully upgraded"):format(pen.capacity)
-			addRow(C.Green, ("Pen %d  (%d/%d)"):format(pen.index, pen.count, pen.capacity), detail, buttons)
+			addRow(C.Green, ("Pen %d  (%d/%d)"):format(pen.index, pen.count, pen.capacity), detail, buttons, "🏡")
 		elseif pen.passOnly then
 			addRow(C.Grey, "Pen 4", "Comes with the Extra Pen game pass", {
 				{ "Get", C.Gold, function()
 					promptPass("ExtraPen")
 				end },
-			})
+			}, "🔒")
 		else
 			local isNext = pen.index == (function()
 				for _, p in state.pens do
@@ -509,7 +553,7 @@ local function renderPens()
 				{ "Unlock", C.Green, function()
 					act("UnlockPen", pen.index)
 				end, isNext and state.coins >= pen.unlockCost },
-			})
+			}, "🔒")
 		end
 	end
 end
@@ -524,7 +568,7 @@ local function renderStore()
 			{ if owned then "Owned" else "Buy", C.Green, function()
 				promptPass(passName)
 			end, not owned },
-		})
+		}, Config.Icons[passName])
 	end
 	-- Free Storm Charm for watching an ad.
 	local adsLeft = math.max(0, (state.adLimit or 0) - (state.adViewsToday or 0))
@@ -532,7 +576,7 @@ local function renderStore()
 		{ "Watch", C.Blue, function()
 			act("WatchAd")
 		end, adsLeft > 0 },
-	})
+	}, Config.Icons.AdStormCharm)
 	for _, productName in Config.ProductOrder do
 		local product = Config.DevProducts[productName]
 		local detail = product.description
@@ -546,7 +590,7 @@ local function renderStore()
 			{ "Buy", C.Green, function()
 				promptProduct(productName)
 			end },
-		})
+		}, Config.Icons[productName])
 	end
 end
 
@@ -589,6 +633,103 @@ local function renderGift()
 	})
 end
 
+local function renderDaily()
+	local daily = state.daily
+	panelTitle.Text = "🎁 Daily Reward"
+	if daily.canClaim then
+		panelSubtitle.Text = if daily.streak > 0
+			then ("Streak: %d days! Claim today's reward to keep it going."):format(daily.streak)
+			else "Come back every day to climb the streak!"
+	else
+		panelSubtitle.Text = ("Streak: %d days · next reward in %s"):format(
+			daily.streak, Util.formatTime(daily.nextAt - Workspace:GetServerTimeNow()))
+	end
+	for i, reward in Config.DailyRewards do
+		local isNext = daily.canClaim and i == daily.nextIndex
+		local claimedToday = not daily.canClaim and i == daily.claimedIndex
+		local buttons = {}
+		if isNext then
+			buttons = { { "Claim!", C.Green, function()
+				if act("ClaimDaily") then
+					Effects.celebrate()
+				end
+			end } }
+		end
+		local detail = Util.rewardText(reward, state.rate or 0)
+		if claimedToday then
+			detail = "✅ Claimed today · " .. detail
+		end
+		local color = if isNext then C.Gold elseif claimedToday then C.Green else C.Grey
+		addRow(color, "Day " .. i, detail, buttons, Util.rewardIcon(reward))
+	end
+	addNote("Miss a day and the streak starts over. Day 7 is the best!")
+end
+
+local function renderAdvent()
+	local advent = state.advent
+	local cfg = Config.Advent
+	panelTitle.Text = "🎄 Advent Calendar"
+	local today = advent.today
+	if not today or today < cfg.FirstDay then
+		panelSubtitle.Text = ("Opens December %d! One gift every day until Christmas."):format(cfg.FirstDay)
+	elseif today > cfg.LastDay then
+		panelSubtitle.Text = "Merry Christmas! See you next year."
+	elseif advent.opened["d" .. today] then
+		panelSubtitle.Text = "Come back tomorrow for the next door!"
+	else
+		panelSubtitle.Text = "Today's door is ready. Open it!"
+	end
+
+	rowCount += 1
+	local grid = Gui.new("Frame", {
+		Size = UDim2.new(1, -8, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		LayoutOrder = rowCount,
+		Parent = body,
+	}, {
+		Gui.new("UIGridLayout", {
+			CellSize = UDim2.new(1 / 7, -6, 0, 62),
+			CellPadding = UDim2.new(0, 6, 0, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	for day = cfg.FirstDay, cfg.LastDay do
+		local gift = cfg.Gifts[day]
+		local opened = advent.opened["d" .. day] == true
+		local isToday = day == today
+		local text, color
+		if opened then
+			text, color = "✅\n" .. day, C.Green
+		elseif isToday then
+			text, color = "🎁\n" .. day, C.Gold
+		elseif today and day < today then
+			text, color = "❄️\n" .. day, C.Grey
+		else
+			text, color = (if gift.kind == "cloud" then "⭐\n" else "") .. day, if day == cfg.LastDay then C.Red else C.Blue
+		end
+		local door = Gui.button(text, color, { LayoutOrder = day, Parent = grid })
+		Gui.stroke(Color3.fromRGB(255, 255, 255), 2).Parent = door
+		door.Activated:Connect(function()
+			if isToday and not opened then
+				if act("OpenAdvent", day) then
+					Effects.celebrate()
+				end
+			else
+				local what = Util.rewardText(gift, state.rate or 0)
+				if opened then
+					toast(("December %d: you got %s."):format(day, what), "info")
+				elseif today and day < today then
+					toast(("December %d has passed."):format(day), "info")
+				else
+					toast(("December %d: %s"):format(day, if gift.kind == "cloud" then what else "a surprise!"), "info")
+				end
+			end
+		end)
+	end
+	addNote("⭐ days hold limited clouds you can't get anywhere else: Frosty on the 12th and 19th, Jingle on Christmas!")
+end
+
 function renderPanel()
 	if not currentPanel or not state then
 		panel.Visible = false
@@ -611,6 +752,10 @@ function renderPanel()
 		renderStore()
 	elseif currentPanel == "Gift" then
 		renderGift()
+	elseif currentPanel == "Daily" then
+		renderDaily()
+	elseif currentPanel == "Advent" then
+		renderAdvent()
 	end
 end
 
@@ -642,10 +787,34 @@ local function updateStats(coins: number, pending: number, rate: number)
 end
 
 local TUTORIAL_TEXT = {
-	[1] = "Walk to the glowing baby cloud and press Catch!",
-	[2] = "Your cloud is making drizzle! Tap Collect (or visit your Drizzle Tank).",
-	[3] = "Storms can mutate penned clouds into rare forms. Merge twins to level up!",
+	[1] = "Step 1/3: Follow the yellow line to the baby cloud and press Catch!",
+	[2] = "Step 2/3: Your cloud is making coins! Tap the green Collect button.",
+	[3] = "Step 3/3: Storms turn penned clouds rare. Merge 2 of the same cloud to level up!",
 }
+
+local autoOpenedDaily = false
+local function updateBadges()
+	if not state or not state.daily then
+		return
+	end
+	dailyBadge.Visible = state.daily.canClaim
+	local advent = state.advent
+	adventButton.Visible = advent ~= nil and advent.visible
+	if advent and advent.visible then
+		local today = advent.today
+		adventBadge.Visible = today ~= nil and Config.Advent.Gifts[today] ~= nil and not advent.opened["d" .. today]
+	end
+	-- Pop the daily reward open once per visit, but never during the tutorial.
+	if not autoOpenedDaily and state.daily.canClaim and state.tutorialStep == 0 and currentPanel == nil then
+		autoOpenedDaily = true
+		task.delay(1.5, function()
+			if currentPanel == nil then
+				currentPanel = "Daily"
+				renderPanel()
+			end
+		end)
+	end
+end
 
 local function updateTutorial()
 	local step = state and state.tutorialStep or 0
@@ -672,6 +841,12 @@ end)
 closeButton.Activated:Connect(function()
 	openPanel(nil)
 end)
+dailyButton.Activated:Connect(function()
+	openPanel("Daily")
+end)
+adventButton.Activated:Connect(function()
+	openPanel("Advent")
+end)
 for name, button in menuButtons do
 	button.Activated:Connect(function()
 		if name == "Home" then
@@ -686,6 +861,7 @@ Remotes.State.OnClientEvent:Connect(function(newState)
 	state = newState
 	updateStats(state.coins, state.pending, state.rate)
 	updateTutorial()
+	updateBadges()
 	if currentPanel then
 		renderPanel()
 	end
@@ -772,6 +948,10 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	if currentPanel == "Shop" and state then
 		panelSubtitle.Text = "Restocks in " .. Util.formatTime(state.shop.endsAt - now)
+	end
+	if currentPanel == "Daily" and state and state.daily and not state.daily.canClaim then
+		panelSubtitle.Text = ("Streak: %d days · next reward in %s"):format(
+			state.daily.streak, Util.formatTime(state.daily.nextAt - now))
 	end
 end)
 
