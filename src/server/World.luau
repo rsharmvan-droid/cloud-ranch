@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Util = require(ReplicatedStorage.Shared.Util)
@@ -44,6 +45,49 @@ local islandsFolder: Folder
 local plots = {} -- plots[i] = { index, cframe, owner, folder, cloudsFolder, wildFolder, pens, tankLabel, signLabel }
 
 -- Helpers -------------------------------------------------------------------
+
+-- 3D models from the Creator Store live in ServerStorage.Assets (saved in the
+-- place, not in this code). If a model is missing, the simple shapes are used.
+local function assetModel(name: string): Model?
+	local folder = ServerStorage:FindFirstChild("Assets")
+	local source = folder and folder:FindFirstChild(name)
+	if not source or not source:IsA("Model") then
+		return nil
+	end
+	local model = source:Clone()
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	return model
+end
+
+-- Places a model so its bottom centre sits at `cf`, scaled to `size` along the
+-- given axis ("Y" for height, "X" for width).
+local function placeAsset(name: string, parent: Instance, cf: CFrame, size: number, axis: string?, collide: boolean?): Model?
+	local model = assetModel(name)
+	if not model then
+		return nil
+	end
+	local _, box = model:GetBoundingBox()
+	local current = if axis == "X" then math.max(box.X, box.Z) else box.Y
+	if current > 0 then
+		model:ScaleTo(model:GetScale() * size / current)
+	end
+	local boxCf, newBox = model:GetBoundingBox()
+	local pivotToBottom = model:GetPivot():ToObjectSpace(boxCf * CFrame.new(0, -newBox.Y / 2, 0))
+	model:PivotTo(cf * pivotToBottom:Inverse())
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide = collide == true
+			d.CanQuery = collide == true
+			d.CanTouch = false
+		end
+	end
+	model.Parent = parent
+	return model
+end
 
 local function newPart(parent: Instance, props)
 	local part = Instance.new("Part")
@@ -225,6 +269,10 @@ end
 
 -- A round, candy-coloured tree.
 local function buildTree(parent, cf: CFrame, rng: Random)
+	local treeName = if rng:NextNumber() < 0.6 then "TreeRound" else "TreeCartoon"
+	if placeAsset(treeName, parent, cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), rng:NextNumber(9, 13), "Y", true) then
+		return
+	end
 	local height = rng:NextNumber(5, 8)
 	local leaf = LEAF_COLORS[rng:NextInteger(1, #LEAF_COLORS)]
 	uprightCylinder(parent, cf * CFrame.new(0, height / 2, 0), height, 1.2, {
@@ -452,14 +500,29 @@ local function buildIsland(index: number)
 	folder.Parent = islandsFolder
 
 	uprightCylinder(folder, cf * CFrame.new(0, -3, 0), 6, islandR * 2, { Name = "Ground", Color = GRASS, Material = Enum.Material.Grass })
-	newPart(folder, {
-		Name = "Rock",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.one * islandR * 1.7,
-		CFrame = cf * CFrame.new(0, -islandR * 0.85 - 1, 0),
-		Color = ROCK,
-		Material = Enum.Material.Rock,
-	})
+	-- A sculpted floating-island rock underneath, if the model is in the place.
+	local rock = assetModel("IslandRock")
+	if rock then
+		rock:Destroy()
+		local depth = islandR * 1.6
+		local placed = placeAsset("IslandRock", folder, cf * CFrame.new(0, -depth - 0.5, 0), islandR * 2.15, "X")
+		if placed then
+			-- Keep the rock's top just under our grass so the pens sit on flat ground.
+			local boxCf, box = placed:GetBoundingBox()
+			local topY = boxCf.Position.Y + box.Y / 2
+			placed:PivotTo(placed:GetPivot() + Vector3.new(0, (cf.Position.Y - 1) - topY, 0))
+			placed.Name = "Rock"
+		end
+	else
+		newPart(folder, {
+			Name = "Rock",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * islandR * 1.7,
+			CFrame = cf * CFrame.new(0, -islandR * 0.85 - 1, 0),
+			Color = ROCK,
+			Material = Enum.Material.Rock,
+		})
+	end
 
 	decorateIsland(folder, cf, islandR, index)
 
