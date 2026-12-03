@@ -279,7 +279,7 @@ Config.Advent = {
 	ShowUntilDay = 31,
 	FirstDay = 5,
 	LastDay = 25,
-	StudioForceDay = 12, -- set to a day number (e.g. 12) to test in Studio
+	StudioForceDay = nil, -- set to a day number (e.g. 12) to test in Studio
 	Gifts = {
 		[5] = { kind = "coins", seconds = 10 * 60, minCoins = 500 },
 		[6] = { kind = "charm", count = 1 },

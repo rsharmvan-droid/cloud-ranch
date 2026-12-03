@@ -638,11 +638,11 @@ local function renderDaily()
 	panelTitle.Text = "🎁 Daily Reward"
 	if daily.canClaim then
 		panelSubtitle.Text = if daily.streak > 0
-			then ("Streak: %d days! Claim today's reward to keep it going."):format(daily.streak)
+			then ("Streak: %d day%s! Claim today's reward to keep it going."):format(daily.streak, if daily.streak == 1 then "" else "s")
 			else "Come back every day to climb the streak!"
 	else
-		panelSubtitle.Text = ("Streak: %d days · next reward in %s"):format(
-			daily.streak, Util.formatTime(daily.nextAt - Workspace:GetServerTimeNow()))
+		panelSubtitle.Text = ("Streak: %d day%s · next reward in %s"):format(
+			daily.streak, if daily.streak == 1 then "" else "s", Util.formatTime(daily.nextAt - Workspace:GetServerTimeNow()))
 	end
 	for i, reward in Config.DailyRewards do
 		local isNext = daily.canClaim and i == daily.nextIndex
@@ -950,8 +950,8 @@ RunService.Heartbeat:Connect(function(dt)
 		panelSubtitle.Text = "Restocks in " .. Util.formatTime(state.shop.endsAt - now)
 	end
 	if currentPanel == "Daily" and state and state.daily and not state.daily.canClaim then
-		panelSubtitle.Text = ("Streak: %d days · next reward in %s"):format(
-			state.daily.streak, Util.formatTime(state.daily.nextAt - now))
+		panelSubtitle.Text = ("Streak: %d day%s · next reward in %s"):format(
+			state.daily.streak, if state.daily.streak == 1 then "" else "s", Util.formatTime(state.daily.nextAt - now))
 	end
 end)
 

@@ -194,7 +194,7 @@ function World.buildCloud(typeName: string, level: number, mutation: string?): M
 
 	local title = Util.cloudName({ type = typeName, level = level, mutation = mutation })
 	-- Short range, so far-away clouds don't scatter labels across the screen.
-	billboard(body, title, rarity.color, 2.6 * s, 6, 45).Parent.Name = "NameTag"
+	billboard(body, title, rarity.color, 2.6 * s, 5, 22).Parent.Name = "NameTag"
 
 	CollectionService:AddTag(model, "CloudVisual")
 	return model
