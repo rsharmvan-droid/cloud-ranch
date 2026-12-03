@@ -364,6 +364,24 @@ local function decorateIsland(parent, cf: CFrame, islandR: number, seed: number)
 			buildTree(decor, cf * CFrame.new(x, 0, z), rng)
 		end
 	end
+	-- A few bushes in the open grass.
+	local bushes = 0
+	for _ = 1, 60 do
+		if bushes >= 6 then
+			break
+		end
+		local a = rng:NextNumber() * math.pi * 2
+		local dist = rng:NextNumber(8, islandR - 4)
+		local x, z = math.cos(a) * dist, math.sin(a) * dist
+		if isOpenSpot(x, z) then
+			local name = if rng:NextNumber() < 0.5 then "Bush" else "BushBig"
+			if placeAsset(name, decor, cf * CFrame.new(x, 0, z) * CFrame.Angles(0, rng:NextNumber() * 6.28, 0), rng:NextNumber(3, 4.5), "X") then
+				bushes += 1
+			else
+				break
+			end
+		end
+	end
 	-- Flowers scattered in the gaps.
 	local placed = 0
 	for _ = 1, 200 do
@@ -451,6 +469,30 @@ local function buildHub()
 	})
 
 	buildUnderClouds(hub, CFrame.new(0, h, 0), Config.Plots.HubRadius, Random.new(99))
+	-- Trees, bushes and lamps around the hub's edge.
+	local hubRng = Random.new(7)
+	for i = 0, 11 do
+		local a = i / 12 * math.pi * 2 + 0.26
+		local dist = Config.Plots.HubRadius - 4
+		local spot = CFrame.new(math.cos(a) * dist, h, math.sin(a) * dist)
+		-- Leave gaps where the bridges meet the hub.
+		local gap = false
+		for b = 0, Config.Plots.Count - 1 do
+			local ba = b / Config.Plots.Count * math.pi * 2
+			if math.abs(math.atan2(math.sin(a - ba), math.cos(a - ba))) < 0.3 then
+				gap = true
+			end
+		end
+		if not gap then
+			if i % 3 == 0 then
+				placeAsset("Lamp", hub, spot, 9, "Y", true)
+			elseif i % 3 == 1 then
+				buildTree(hub, spot, hubRng)
+			else
+				placeAsset("Bush", hub, spot, 4, "X")
+			end
+		end
+	end
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "HubSpawn"
@@ -478,6 +520,17 @@ local function buildHub()
 	})
 	for _, x in { -5.5, 5.5 } do
 		newPart(hub, { Size = Vector3.new(0.6, 5, 0.6), CFrame = CFrame.new(x, h + 6, -10), Color = FENCE })
+	end
+	-- Swap the block kiosk for a market stall model, if it's in the place.
+	local stall = placeAsset("ShopStall", hub, CFrame.new(0, h, -10) * CFrame.Angles(0, math.pi, 0), 13, "X", true)
+	if stall then
+		counter.Transparency = 1
+		counter.CanCollide = false
+		for _, part in hub:GetChildren() do
+			if part:IsA("BasePart") and (part.Name == "SkyShopRoof" or (part.Size.X < 1 and part.Size.Y == 5)) then
+				part:Destroy()
+			end
+		end
 	end
 	billboard(counter, "SKY SHOP", Color3.fromRGB(255, 255, 255), 7, 12)
 	local shopPrompt = prompt(counter, "Open", "Sky Shop")
@@ -557,7 +610,8 @@ local function buildIsland(index: number)
 			Name = "Pen" .. penIndex,
 			Size = Vector3.new(PEN_SIZE, 0.4, PEN_SIZE),
 			CFrame = penCf * CFrame.new(0, 0.2, 0),
-			Color = Color3.fromRGB(235, 245, 255),
+			Color = Color3.fromRGB(235, 212, 160),
+			Material = Enum.Material.Sand,
 		})
 		local half = PEN_SIZE / 2
 		local rails = {}
@@ -619,6 +673,16 @@ local function buildIsland(index: number)
 		Transparency = 0.25,
 	})
 	uprightCylinder(folder, tankCf * CFrame.new(0, 7.3, 0), 0.6, 6.6, { Color = FENCE })
+	local well = placeAsset("Well", folder, tankCf * CFrame.Angles(0, math.pi, 0), 8, "X", true)
+	if well then
+		tank.Transparency = 1
+		tank.CanCollide = false
+		for _, part in folder:GetChildren() do
+			if part:IsA("BasePart") and part.Name == "Part" and (part.Position - (tankCf * CFrame.new(0, 7.3, 0)).Position).Magnitude < 0.5 then
+				part:Destroy()
+			end
+		end
+	end
 	tank:SetAttribute("Plot", index)
 	CollectionService:AddTag(tank, "DrizzleTank")
 	local tankLabel = billboard(tank, "", Color3.fromRGB(255, 255, 255), 6, 10)
