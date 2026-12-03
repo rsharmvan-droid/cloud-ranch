@@ -471,25 +471,22 @@ local function buildHub()
 	buildUnderClouds(hub, CFrame.new(0, h, 0), Config.Plots.HubRadius, Random.new(99))
 	-- Trees, bushes and lamps around the hub's edge.
 	local hubRng = Random.new(7)
-	for i = 0, 11 do
-		local a = i / 12 * math.pi * 2 + 0.26
-		local dist = Config.Plots.HubRadius - 4
-		local spot = CFrame.new(math.cos(a) * dist, h, math.sin(a) * dist)
-		-- Leave gaps where the bridges meet the hub.
-		local gap = false
-		for b = 0, Config.Plots.Count - 1 do
-			local ba = b / Config.Plots.Count * math.pi * 2
-			if math.abs(math.atan2(math.sin(a - ba), math.cos(a - ba))) < 0.3 then
-				gap = true
-			end
-		end
-		if not gap then
-			if i % 3 == 0 then
-				placeAsset("Lamp", hub, spot, 9, "Y", true)
-			elseif i % 3 == 1 then
-				buildTree(hub, spot, hubRng)
-			else
-				placeAsset("Bush", hub, spot, 4, "X")
+	-- Two spots between each pair of bridges.
+	local count = Config.Plots.Count
+	for b = 0, count - 1 do
+		for k = 1, 2 do
+			local a = (b + k / 3) / count * math.pi * 2
+			local dist = Config.Plots.HubRadius - 4
+			local spot = CFrame.new(math.cos(a) * dist, h, math.sin(a) * dist)
+			-- Keep the shop (towards -Z) and the spawn pad clear.
+			if math.sin(a) > -0.8 then
+				if k == 1 and b % 2 == 0 then
+					placeAsset("Lamp", hub, spot, 9, "Y", true)
+				elseif k == 1 then
+					buildTree(hub, spot, hubRng)
+				elseif not placeAsset("Bush", hub, spot, 4, "X") then
+					buildTree(hub, spot, hubRng)
+				end
 			end
 		end
 	end
@@ -501,6 +498,7 @@ local function buildHub()
 	spawn.Size = Vector3.new(8, 1, 8)
 	spawn.CFrame = CFrame.new(0, h + 0.5, 12)
 	spawn.Color = Color3.fromRGB(255, 255, 255)
+	spawn.Transparency = 1 -- invisible pad: players just appear on the grass
 	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.Duration = 0 -- no force field
 	spawn.Parent = hub
